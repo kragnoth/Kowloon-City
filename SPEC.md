@@ -90,3 +90,10 @@ Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design:
 **Scenes.** A node may carry `stage:{fx?,actor?,clip?,shot?,secs?,cap?,once?}` (shape: site/stage.js). The text always stands alone. Used: jet (mok/dance), plate (yip/garlic), kite (kayan/kiteback), tap (me/kettle). With their own shots and captions, and room for a ready scene of the same name: meeting (ng/floor), letter (cheung/real), son (cheung/real4), bell (kayan/ring), dark (kayan/e110 in life two).
 **Buckets.** `facts.wore` lists who wore one, taken from `bucketday_<npc>`.
 `g.hour` is optional everywhere.
+
+**Third story** (`site/story3.js`, id `kettle`, quest and flag prefix `th_`, main quest `th_order`, endings 100/110/120). `story.js` exports `stories={tap,address,kettle}`; `free` is now built from the third story.
+- It reads earlier lives by story id, from `g.family` if present, otherwise through the nested `facts` that each farewell hands on (`facts.tap`, `facts.address`).
+- Clock: `th_jet` (six days, then `th_flown`), `th_when` (the evening itself), `th_meetday`. New shared item: `th_whistle`.
+- Scenes with their own shots and captions, and room for a ready one of the same name: `last` (kayan/e100, e110, e120), `note` (object stove/note).
+- Owner's rule, by proxy: the kettle and its label stay in the flat in every ending. The label's second line is only read on the last page.
+- `story_check` plays all three lives in a chain and fails if any later life mixes up an earlier ending.
