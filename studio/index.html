@@ -40,7 +40,7 @@ const poly=(c,...p)=>{x.fillStyle=c;x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[
 const sh=(h,k)=>'#'+[1,3,5].map(i=>max(0,min(255,floor(parseInt(h.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
 const box=(a,b,z,w,d,h,c,t)=>{poly(sh(c,.62),iso(a,b+d,z),iso(a+w,b+d,z),iso(a+w,b+d,z+h),iso(a,b+d,z+h));poly(sh(c,.8),iso(a+w,b,z),iso(a+w,b+d,z),iso(a+w,b+d,z+h),iso(a+w,b,z+h));poly(t||c,iso(a,b,z+h),iso(a+w,b,z+h),iso(a+w,b+d,z+h),iso(a,b+d,z+h))};
 const px=(c,X,Y,w=1,h=1)=>{x.fillStyle=c;x.fillRect(floor(X),floor(Y),w,h)};
-const RX=13,RY=10,DESK=[[1.4,1.5],[4.4,1.5],[7.4,1.5],[10.4,1.5],[1.4,5.2],[4.4,5.2],[7.4,5.2],[10.4,5.2],[8.4,8.0]];
+const RX=13,RY=12,DESK=[[1.4,1.5],[4.4,1.5],[7.4,1.5],[10.4,1.5],[1.4,5.2],[4.4,5.2],[7.4,5.2],[10.4,5.2],[1.4,8.9],[4.4,8.9],[7.4,8.9]];
 const PROP={greebles(a,b,z){box(a,b,z,.18,.5,5,'#c7763b');box(a+.3,b+.1,z,.22,.22,9,'#7fa7a5');box(a+.32,b+.35,z,.2,.2,4,'#d8b04a')},nav(a,b,z){const[X,Y]=iso(a+.3,b+.3,z);px('#5a3b22',X-1,Y-3,3,3);px('#2f86a8',X-4,Y-11,9,8);px('#6fbf73',X-3,Y-10,3,3);px('#6fbf73',X+1,Y-7,3,3);px('#2f86a8',X-3,Y-12,7,10)&&0;px('#6fbf73',X-2,Y-10,3,3);px('#6fbf73',X+1,Y-7,2,3)},
  faces(a,b,z){const[X,Y]=iso(a+.3,b+.3,z);px('#8a5a3c',X-3,Y-3,7,3);px('#e8c39e',X-3,Y-12,7,9);px('#1b2440',X-2,Y-9,2,1);px('#1b2440',X+1,Y-9,2,1);px('#b5533c',X-1,Y-6,3,1)},interact(a,b,z){box(a,b+.1,z,.5,.4,10,'#b5533c');box(a+.1,b+.5,z+1,.3,.12,5,'#d8b04a')},guru(a,b,z){['#e4432f','#0f8b8d','#ffc93c','#5a78b8'].forEach((c,i)=>box(a+(i%2)*.06,b,z+i*3,.5,.4,3,c,'#fff6dd'))},
  engines(a,b,z){box(a,b,z,.55,.45,6,'#6d7486');for(let i=0;i<3;i++)box(a+.05+i*.17,b+.08,z+6,.11,.28,5,'#a9b1c4')},lead(a,b,z){box(a+.1,b+.1,z,.4,.3,7,'#30364a');const[X,Y]=iso(a+.5,b+.3,z+4);px('#9fd8e8',X,Y,3,3)}};
@@ -54,7 +54,7 @@ const bubble=(X,Y,k,t)=>{const b=calm?0:floor(sin(t*3)*1.5);Y+=b;if(k=='idea'){p
   else if(k=='stuck'){px('#e4432f',X-5,Y-17,11,13);px('#fff',X-1,Y-15,3,6);px('#fff',X-1,Y-8,3,2)}
   else if(k=='done'){px('#6fbf73',X-6,Y-14,13,11);[[-3,-8],[-2,-7],[-1,-6],[0,-7],[1,-8],[2,-9],[3,-10]].forEach(q=>px('#fff',X+q[0],Y+q[1]-1,1,2))}
   else if(k=='testing'){px('#fff6dd',X-8,Y-13,17,10);px('#1b2440',X-6,Y-9,5,1);px('#1b2440',X-4,Y-11,1,5);px('#e4432f',X+2,Y-9,2,2);px('#0f8b8d',X+5,Y-10,2,2)}};
-let spark=[];
+let spark=[];const night=document.createElement('canvas');
 function draw(ms){const t=ms/1000;x.clearRect(0,0,W,H);x.fillStyle='#1b2440';x.fillRect(0,0,W,H);
   // night city behind the windows
   const wh=74;poly('#0f8b8d',iso(0,0),iso(RX,0),iso(RX,0,wh),iso(0,0,wh));poly('#0b6e74',iso(0,0),iso(0,RY),iso(0,RY,wh),iso(0,0,wh));
@@ -65,8 +65,8 @@ function draw(ms){const t=ms/1000;x.clearRect(0,0,W,H);x.fillStyle='#1b2440';x.f
   poly('#fff6dd',iso(0,1.2,22),iso(0,5.2,22),iso(0,5.2,60),iso(0,1.2,60));A.filter(a=>a.mood!='done').slice(0,6).forEach((a,i)=>{const z=54-i*5.4,w=3.5*(a.progress||0)/100;poly('#d8cfae',iso(0,1.45,z),iso(0,4.95,z),iso(0,4.95,z+2.6),iso(0,1.45,z+2.6));if(w>0)poly(a.hue||'#0f8b8d',iso(0,1.45,z),iso(0,1.45+w,z),iso(0,1.45+w,z+2.6),iso(0,1.45,z+2.6))});
   // server rack, plant, arcade cabinet, cooler
   box(.2,6.6,0,.9,1.1,40,'#30364a');for(let i=0;i<6;i++){const[X,Y]=iso(1.1,7.0+(i%2)*.3,8+i*5);px((floor(t*5)+i*3)%4?'#6fd6c8':'#ffc93c',X+1,Y,2,2)}
-  const D=[...A].sort((p,q)=>(p.ord||0)-(q.ord||0)).slice(0,9),heads=[];
-  D.forEach((a,i)=>{const[u,v]=DESK[i];if(i==4){const[X,Y]=iso(4.4,8.6);px('#8a5a3c',X-4,Y-7,9,7);px('#3f7f4b',X-8,Y-19,8,12);px('#569d5f',X,Y-23,8,15);px('#3f7f4b',X-3,Y-26,6,12)}
+  const D=[...A].sort((p,q)=>(p.ord||0)-(q.ord||0)).slice(0,11),heads=[];
+  D.forEach((a,i)=>{const[u,v]=DESK[i];if(i==4){const[X,Y]=iso(3.9,5.0);px('#8a5a3c',X-4,Y-7,9,7);px('#3f7f4b',X-8,Y-19,8,12);px('#569d5f',X,Y-23,8,15);px('#3f7f4b',X-3,Y-26,6,12)}
     box(u,v,0,.12,1.1,13,'#6b4226');box(u+1.75,v,0,.12,1.1,13,'#6b4226');box(u-.05,v-.05,13,1.95,1.15,3,a.id==sel?'#ffc93c':'#e9b872');
     box(u+.55,v+.08,16,.8,.5,3,'#c9c0a4');box(u+.5,v+.05,19,.9,.55,15,'#e6ddc0');const g=a.mood=='done'?'#26305a':(floor(t*2+i)%6?'#6fd6c8':'#8ff0e2');poly(sh(g,.9),iso(u+.58,v+.6,21),iso(u+1.32,v+.6,21),iso(u+1.32,v+.6,32),iso(u+.58,v+.6,32));
     if(a.mood!='done')for(let k=0;k<3;k++){const[X,Y]=iso(u+.64,v+.6,30-k*3);px('#1b2440',X,Y+1,3+((floor(t*4)+k*5+i)%6),1)}
@@ -77,6 +77,11 @@ function draw(ms){const t=ms/1000;x.clearRect(0,0,W,H);x.fillStyle='#1b2440';x.f
   spark=spark.filter(s=>(s.l-=.018)>0);for(const s of spark){s.Y-=.35;px(s.c,s.X-2,s.Y,5,1);px(s.c,s.X,s.Y-2,1,5)}
   // the studio cat
   {const p=calm?.3:(sin(t*.18)+1)/2,[X,Y]=iso(5.6+p*2.6,4.2);const f=cos(t*.18)>0?1:-1;px('#2b2024',X-5,Y-6,10,4);px('#2b2024',X+(f>0?3:-7),Y-10,5,5);px('#2b2024',X+(f>0?-7:5),Y-9,2,5);px('#ffc93c',X+(f>0?5:-6),Y-8,1,1);const k=calm?0:floor(t*5)%2;px('#2b2024',X-4,Y-2,2,2+k);px('#2b2024',X+3,Y-2,2,3-k)}
+  // after ten the ceiling lights go off: desk lamps stay on wherever someone is working, and one lamp is left on for you
+  const hr=new Date().getHours();if((hr>=22||hr<6)&&W&&H){const n=night.getContext('2d');if(night.width!=W||night.height!=H){night.width=W;night.height=H}n.globalCompositeOperation='copy';n.fillStyle='rgba(14,16,46,.6)';n.fillRect(0,0,W,H);
+    const pool=(c,X,Y,R,k,m)=>{c.save();c.globalCompositeOperation=m;c.translate(X,Y);c.scale(1,.62);const g=c.createRadialGradient(0,0,0,0,0,R);g.addColorStop(0,m=='lighter'?`rgba(255,176,72,${k})`:`rgba(0,0,0,${k})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(-R,-R,R*2,R*2);c.restore()};
+    const L=[[...iso(6.9,4.15,0),92,1]];D.forEach((a,i)=>{const[u,v]=DESK[i],[X,Y]=iso(u+.9,v+.9,14);if(a.mood!='done')L.push([X,Y,58,.95])});for(const[X,Y,R,k]of L)pool(n,X,Y,R,k,'destination-out');x.drawImage(night,0,0);for(const[X,Y,R]of L)pool(x,X,Y,R*.8,.13,'lighter');
+    const[X,Y]=iso(6.9,4.15,78);px('#10162c',X,Y-40,1,40);px('#ffc93c',X-5,Y,11,4);px('#e4432f',X-3,Y-3,7,3);px('#fff6dd',X-3,Y+4,7,2)}
   D.forEach((a,i)=>{const b=tags.get(a.id);if(b&&heads[i]){b.style.left=heads[i][0]*S/dpr()+'px';b.style.top=(heads[i][1]-(a.want||a.mood!='flow'?22:6))*S/dpr()+'px'}});
   if(!calm)requestAnimationFrame(draw)}
 const dpr=()=>min(2,devicePixelRatio||1);

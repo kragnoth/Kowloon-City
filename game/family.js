@@ -3,7 +3,7 @@
 //   recover(store)        call before anything reads the save: finishes a handover that was cut short
 //   createFamily({...})   the farewell, the heir, the family book, and save files. See the end of this file for the hooks.
 // Text only ever enters the page as textContent.
-import {cleanLook} from './rpg.js';
+import {cleanLook,placeName} from './rpg.js';
 const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined,copy=x=>x===undefined?null:JSON.parse(JSON.stringify(x));
 const SK={talk:'Talk',wits:'Wits',nimble:'Nimble',craft:'Craft'};
 // everything that makes up a save, and moves as one
@@ -29,7 +29,22 @@ const FOOD=[['#e2b062','#a86a2c'],['#8fae52','#4f7030'],['#c9694a','#7d3324'],['
 const DISH=[['Rice, in the big pot','“You always came back for more of this. I noticed.”'],['Greens with garlic','“I nearly brought flowers. You cannot eat flowers.”'],['Soup, carried up four floors','“There was more of it when I set out.”'],['Eggs with tomato','“You were good to have on the stairs,” they say. “I mean it. Some people are not.”'],['Dumplings, a whole tray','“I counted who was coming. Then I counted again, for you.”'],['Fish, with the head on','They give you the cheek. Nobody says anything, and everybody has seen.'],['Oranges, peeled','They sit down next to you, and do not say much, and stay the longest.']];
 const STEP=['notice','table','keep','key','heir'];
 
+const BYE=['“So it is true.” They hold your sleeve for a moment, and then pretend that there was a thread on it.','“I read it twice. I am not going to read it again.” They ask if you have eaten.','“I will bring something. Do not tell me not to bring something.”','“You were a good one to have on the stairs. I should have said so on an ordinary day.”','They nod for a long time. “Who gets the key?” they say. “No. Tell me at the table.”','“I am not saying goodbye here,” they say. “It is draughty. Come and find me at the table.”','“Well,” they say, and look at the wall behind you. “Well.” It seems to cover it.'];
+
+/* ---------- names: which part belongs to the family, and where it stands ---------- */
+const CN=new Set('au chan chang chen cheng cheung chiu choi chow chu chui chung fok fong fung gao guo ho huang hui hung ip kam kan ko kong koo kwan kwok kwong lai lam lau law lee leung li liang lin liu lo lok lui luk luo ma mak mok mui ng ngai ong pang poon shek shum sin sit siu so sun sze szeto tai tam tan tang tong tsang tse tsoi tsui tung wan wang wong wu xu yau yeung yim yip yiu yu yuen yung zhang zhao zheng zhou zhu'.split(' ')),GIVEN=/-|^(Wai|Kit|Chun|Shing|Yuk|Lan|Fong)$/,PART=/^(da|das|de|del|della|der|di|do|dos|du|la|le|van|von|bin|binti|al|el)$/i;
+// {fam, given, first}: first = the family name comes first. hint = what this family told us before
+export function splitName(name,hint){const t=String(name||'').trim().split(/\s+/).filter(Boolean),all=t.join(' '),cn=x=>CN.has(x.toLowerCase());
+  if(hint?.fam&&all!==hint.fam){if(hint.first&&all.startsWith(hint.fam+' '))return{...hint,given:all.slice(hint.fam.length+1)};if(!hint.first&&all.endsWith(' '+hint.fam))return{...hint,given:all.slice(0,-hint.fam.length-1)}}
+  if(t.length<2)return{fam:'',given:all,first:!!hint?.first};const a=t[0],z=t.at(-1),first=!a.includes('-')&&t.slice(1).some(x=>/^[A-Z][a-z]+-[a-z]+$/.test(x))||!(a.includes('-')&&!z.includes('-'))&&cn(a)&&(!cn(z)||t.length>2||GIVEN.test(z)||!GIVEN.test(a));
+  if(first)return{fam:a,given:t.slice(1).join(' '),first};const p=t.findIndex((x,i)=>i&&PART.test(x)),i=p>0?p:t.length-1;return{fam:t.slice(i).join(' '),given:t.slice(0,i).join(' '),first}}
+export const joinName=n=>(n.first?[n.fam,n.given]:[n.given,n.fam]).map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean).join(' ').slice(0,28).trim();
+const packName=n=>JSON.stringify([n.fam,n.first]),readName=s=>{try{const a=JSON.parse(s);return typeof a[0]=='string'?{fam:a[0].slice(0,24),first:!!a[1]}:null}catch{return null}};
+
+const pickT=(t,g)=>{if(typeof t=='function')t=t(g);if(Array.isArray(t)){const x=t.find(x=>typeof x=='string'||!x.if||x.if(g));return x?pickT(typeof x=='string'?x:x.text,g):''}return String(t??'')};
+
 /* ---------- one live story ---------- */
+const open_=g=>g.stage('farewell')==5,up=g=>g.stage('farewell')==10,left=(g,story)=>String(g.flag('fam_dear')||'').split(',').filter(id=>own(story.npcs,id)&&(!story.npcs[id].if||story.npcs[id].if(g))&&!g.flag('bye_'+id));
 export function library(stories){
   const all={},ids=Object.keys(stories),first=ids[0],items=Object.assign({},...ids.slice().reverse().map(i=>stories[i].items||{}));let last=stories[ids.filter(i=>i!='free').at(-1)];
   const free=()=>{const s=stories.free||{},a={...WORD.after,...last.after},living={title:a.title,stages:{10:a.line},done:[99]};
@@ -37,10 +52,18 @@ export function library(stories){
     const npcs=s.npcs||Object.fromEntries(Object.entries(last.npcs||{}).map(([id,n])=>[id,{name:n.name,job:n.job,look:n.look,place:n.place,slot:n.slot,like:50,shop:n.shop,greet:[{text:g=>g.parent?`You are ${g.parent.name}’s, aren’t you? Sit, sit. I have a story about that kettle.`:'Sit, sit.'}],topics:[{id:'before',label:'The old days',node:'b'}],nodes:{b:{text:g=>g.parent?`${g.parent.name} stood exactly there, asking me questions. I expect I made it all sound harder than it was.`:'It was just like this, with other shoes.'}}}]));
     const q=s.quests&&Object.keys(s.quests).length?s.quests:{living},own_=q===s.quests;
     return{title:'Kam Shing',rumours:last.rumours,small:last.small,objects:{},backgrounds:last.backgrounds,...s,intro:s.intro||a.text,npcs,quests:q,after:a,main:s.main||null,next:'free',start:g=>{if(own_){s.start?.(g);return}s.start?.(g);g.setStage('living',10)}}};
-  // the first story lays its table at Lau's; a story may say otherwise with farewell.place
-  const add=(id,s)=>{const pl=s.farewell?.place||(s.farewell&&id==first?'tea':'home');return all[id]={...s,id,farewell:{...s.farewell,place:pl},items,next:s.next!==undefined?s.next:ids.filter(i=>i!='free')[ids.indexOf(id)+1]||null,main:s.main===undefined&&id==first?'water':s.main,quests:{...s.quests,farewell:s.quests?.farewell||{title:'The last evening',stages:{10:'The notice is up, and the neighbours are cooking. '+(pl=='tea'?'The table is being laid at the tea house. Go there':'Go home to Lucky Court')+' when you are ready to sit down with them.'},done:[99],where:{10:pl}}}}};
+  const live={};
+  // the first story lays its table at Lau's and sends Miss Ng with the notice; a story may say otherwise with farewell.place and farewell.from
+  const add=(id,s)=>{const w=s.farewell||{},pl=w.place||(s.farewell&&id==first?'tea':'home'),from=[w.from,id==first&&'ng'].find(n=>own(s.npcs,n)),fp=from?s.npcs[from].place:'lobbyA',who=from&&s.npcs[from].name,npcs={};
+    Object.entries(s.npcs||{}).forEach(([n,x],i)=>{const line=w.goodbye?.[n]||BYE[(i*3)%BYE.length],nodes={...x.nodes,fam_bye:{text:g=>pickT(line,g),do:g=>g.setFlag('bye_'+n)}},topics=[...(x.topics||[])];
+      if(n==from){nodes.fam_ask={text:'The notice is still rolled up. There is no hurry in the way it is held.',options:[{text:'Let me see it.',do:()=>live.ask?.(),end:true},{text:'Not yet.'}]};topics.unshift({id:'fam_ask',label:'The notice',if:open_,node:'fam_ask'})}
+      npcs[n]={...x,topics,nodes,greet:[{if:g=>up(g)&&!g.flag('bye_'+n),node:'fam_bye'},...(x.greet||[])]}});
+    const there=pl=='tea'?'the tea house':placeName(pl)||'your flat',lead=w.lead||(who?`The story is told, and nothing is pressing. ${who} has a rolled-up notice and is waiting in ${placeName(fp)||'the square'} for a good moment. Go when you are ready.`:`The story is told, and nothing is pressing. Somebody has pinned a notice in ${placeName(fp)}. Read it when you are ready.`);
+    return all[id]={...s,id,npcs,farewell:{...s.farewell,place:pl,from,at:fp},items,next:s.next!==undefined?s.next:ids.filter(i=>i!='free')[ids.indexOf(id)+1]||null,main:s.main===undefined&&id==first?'water':s.main,
+      quests:{...s.quests,farewell:s.quests?.farewell||{title:'The last evening',done:[99],where:{5:fp,10:pl},aim:{5:()=>from||null,10:(g,_,st)=>left(g,st||live)},stages:{5:g=>pickT(lead,g),
+        10:g=>{const l=left(g,live),n=l.map(x=>live.npcs[x].name);return l.length?`The notice is up. Say goodbye to ${n.length>1?n.slice(0,-1).join(', ')+' and '+n.at(-1):n[0]}, or go straight to ${there}, where the table is being laid.`:`Everybody knows. The table is being laid at ${there}.`}}}}}};
   for(const id of ids)if(id!='free')add(id,stories[id]);add('free',free());
-  const live={};Object.defineProperties(live,{all:{value:all},first:{value:first},use:{value:id=>{const s=all[id]||all[first];if(live.id===s.id)return live;for(const k of Object.keys(live))delete live[k];return Object.assign(live,s)}}});return live.use(first)}
+  Object.defineProperties(live,{ask:{value:null,writable:true},all:{value:all},first:{value:first},use:{value:id=>{const s=all[id]||all[first];if(live.id===s.id)return live;for(const k of Object.keys(live))delete live[k];return Object.assign(live,s)}}});return live.use(first)}
 
 /* ---------- saves: one bundle, written whole or not at all ---------- */
 const same=(store,k,v)=>JSON.stringify(store.get(k)??null)===JSON.stringify(v??null);
@@ -73,12 +96,23 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
 
   /* ---------- the farewell ---------- */
   const can=()=>{const e=rpg.ended();return!!e&&(!!story.main||S().day>=e.day)};
-  function ask(){if(!can())return false;rpg.farewell({ask:S().day+7});
+  function ask(){if(!can())return false;rpg.farewell({ask:S().day+7});g.setFlag('fam_asked',S().day);
     page('ask','A good place to stop?','',[P(F('ask')),h('p',{cls:'dim',text:'Saying yes starts a short last chapter. You can change your mind at any point before the key leaves your hand.'})],
-      [btn('Put up the notice',()=>{rpg.farewell({stage:'notice',no:false});notice()},'first go'),btn('Not yet',close),btn('I am staying. Do not ask again',()=>{rpg.farewell({no:true});close();rpg.toast('You stay. The family page can still start the last chapter.')})]);return true}
-  function notice(){visit=true;page('notice','The notice','',[h('div',{cls:'fam-paper'},P(F('notice'))),h('p',{cls:'dim',text:'Say goodbye to whoever you like first. The table waits for you '+(at()=='tea'?'at the tea house.':'at home.')})],[btn('Walk the city a while',close,'first'),btn('Go to the table now',table,'go')])}
-  const guests=()=>(story.farewell?.table||Object.keys(story.npcs||{}).map((npc,i)=>({npc,dish:DISH[i%DISH.length][0],text:DISH[i%DISH.length][1]})))
-    .filter(t=>own(story.npcs,t.npc)&&(t.if?passes(t):g.like(t.npc)>=55)).map((t,i)=>[t,g.like(t.npc),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,7).map(x=>x[0]).reverse(); // whoever liked you best comes last
+      [btn('Put up the notice',()=>{g.setFlag('fam_dear',dear().join(','));rpg.farewell({stage:'notice',no:false});g.setStage('farewell',10);rpg.track('farewell');notice()},'first go'),btn('Not yet',close),btn('I am staying. Do not ask again',()=>{leading=true;rpg.farewell(null);rpg.farewell({no:true});leading=false;close();rpg.toast('You stay. The family page can still start the last chapter.')})]);return true}
+  function notice(){visit=true;page('notice','The notice','',[h('div',{cls:'fam-paper'},P(F('notice'))),h('p',{cls:'dim',text:`${bye()} The table waits for you ${at()=='tea'?'at the tea house':'at home'}.`})],[btn('Say my goodbyes',close,'first go'),btn('Go to the table now',table)])}
+  // who the journal sends you to: the five who like you most
+  const dear=()=>Object.keys(story.npcs).filter(n=>rpg.npcActive(n)).map((n,i)=>[n,g.like(n),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).filter((x,i)=>x[1]>=55&&i<5||i<3).map(x=>x[0]);
+  const names=l=>{const n=l.map(x=>story.npcs[x].name);return n.length>1?n.slice(0,-1).join(', ')+' and '+n.at(-1):n[0]||''},bye=()=>{const l=left(g,story);return l.length?`Say goodbye first, to ${names(l)}. They are marked for you.`:'You have said your goodbyes.'};
+  // the way on finds the player: a followed journal entry from the moment the story ends, and one plain word about it
+  const lead=()=>!!story.main&&!!rpg.ended()&&!stage()&&!mine().no;let leading=false;
+  function point(){if(leading||busy||!lead()||S().quests.farewell)return;leading=true;S().quests.farewell={s:5,h:[[5,S().day]]};rpg.track('farewell');leading=false}
+  function told(){const e=rpg.ended(),w=story.farewell,end=own(story.ends,e.end),who=w.from&&story.npcs[w.from].name,rest=rpg.quests().filter(q=>!q.done&&q.id!='farewell');g.setFlag('fam_told');
+    page('end','The story is told',end?.name||'',[end?.text?h('p',{text:say(end.text)}):null,h('p',{text:who?`${who} is waiting for you in ${placeName(w.at)}, with something rolled up under one arm. It is about what comes next, and who.`:`There is a notice for you in ${placeName(w.at)}. It is about what comes next, and who.`}),h('p',{cls:'dim',text:'There is no hurry. The city stays open, and your journal will remember.'})],
+      [btn(who?`Take me to ${who}`:'Take me there',()=>{rpg.track('farewell');close()},'first go'),btn('Not yet',()=>{rpg.farewell({ask:S().day+7});if(rest.length)rpg.track(rest.at(-1).id);close()})])}
+  story.ask=()=>setTimeout(ask,0);
+  rpg.onOpen((k,id)=>{if(k=='talk'&&id==story.farewell?.from&&lead()&&g.flag('fam_asked')!==S().day)ask()});
+  const guests=()=>(story.farewell?.table||Object.keys(story.npcs||{}).map(npc=>({npc})))
+    .filter(t=>own(story.npcs,t.npc)&&(t.if?passes(t):g.like(t.npc)>=55)).map((t,i)=>[t,g.like(t.npc),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,7).map((x,i)=>({...x[0],dish:x[0].dish||DISH[i][0],text:x[0].text||DISH[i][1]})).reverse(); // whoever liked you best comes last
   function table(){const l=guests(),n=Math.min(mine().dish,l.length);rpg.farewell({stage:'table'});const t=l[n-1],done=n>=l.length;
     const cloth=h('div',{cls:'fam-table','aria-hidden':'true'},h('div',{cls:'seats'},(l.length?l:[null]).map((x,i)=>{const on=i<n,p=h('i',{cls:'plate'}),[a,b]=FOOD[i%FOOD.length];p.style.setProperty('--a',a);p.style.setProperty('--b',b);return h('span',{cls:'seat'+(on||!x?' on':'')+(i==n-1?' now':'')},x&&on&&face(x.npc),p)})));
     const next=()=>{rpg.farewell({dish:n+1});table()};
@@ -100,14 +134,19 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
   function traits(){const s=S().skills,a=Object.keys(SK).filter(k=>s[k].l>=6).map(k=>({skill:k,from:g.name})),t=S().heir?.trait;if(t&&!t.plus&&!a.some(x=>x.skill==t.skill))a.push({skill:t.skill,from:t.from});
     if(a.length)return a;const b=Object.keys(SK).sort((x,y)=>s[y].l+s[y].p-s[x].l-s[x].p)[0];return[{skill:b,plus:true,from:g.name}]}
   const parentLook=()=>({...cleanLook(look()),...(S().hair0!=null?{hairC0:S().hair0}:{})});
-  function draftOf(relation,sex,d={}){const names=[g.name,...g.elder];let l;for(let i=0;i<30;i++){l=cleanLook(heirLook(parentLook(),sex,Math.random,relation));if(!names.includes(l.name))break}return{bg:nextStory().backgrounds?.[0]?.id||'',trait:traits()[0].skill,...d,relation,sex,look:l,name:d.own?d.name:l.name||'Mei',own:!!d.own}}
+  const mineName=()=>splitName(g.name,readName(g.flag('fam_name'))),heirName=d=>splitName(d.name,readName(g.flag('fam_heir')));
+  // a given name that goes with the way this family writes its names
+  function givenFor(sex,p,l){const own_=splitName(l.name),chinese=p.first||GIVEN.test(p.given),c=[...l.name.split(/\s+/)].filter(x=>x!=own_.fam&&!p.given.split(' ').includes(x)),fits=x=>GIVEN.test(x)==chinese;if(p.fam&&c.some(fits))return c.find(fits);
+    for(let i=0;i<80;i++){const k=splitName(randomLook(Math.random,sex).name).given;if(fits(k))return k}return own_.given||'Mei'}
+  function draftOf(relation,sex,d={}){const p=mineName(),used=[g.name,...g.elder];let l,n;for(let i=0;i<30;i++){l=cleanLook(heirLook(parentLook(),sex,Math.random,relation));n=relation=='ward'?splitName(l.name):{fam:p.fam,first:p.first,given:givenFor(sex,p,l)};if(!used.includes(joinName(n)))break}
+    if(d.own)n=heirName(d);g.setFlag('fam_heir',packName(n));return{bg:nextStory().backgrounds?.[0]?.id||'',trait:traits()[0].skill,...d,relation,sex,look:l,name:joinName(n),own:!!d.own}}
   function heir(f){const bgs=nextStory().backgrounds||[],ts=traits();let d=mine().heir;if(!d||!Object.keys(d.look).length)d=draftOf('child',Math.random()<.5?0:1);if(!bgs.some(b=>b.id==d.bg))d.bg=bgs[0]?.id||'';if(!ts.some(t=>t.skill==d.trait))d.trait=ts[0].skill;
-    const put_=()=>rpg.farewell({heir:d});put_();const name=h('input',{type:'text',maxlength:28,'aria-label':'Name',autocomplete:'off'});name.value=d.name;name.oninput=()=>{d.name=name.value;d.own=true;put_();begin()};
+    const put_=()=>rpg.farewell({heir:d});put_();const nm=heirName(d),field=(k,label)=>{const i=h('input',{type:'text',maxlength:k=='fam'?18:20,autocomplete:'off','data-k':k});i.value=nm[k];i.oninput=()=>{nm[k]=i.value;named()};return h('label',{},h('span',{text:label}),i)},named=()=>{d.name=joinName(nm);d.own=true;g.setFlag('fam_heir',packName(nm));put_();begin()},order=[field('fam','Family name'),field('given','Given name')];if(!nm.first)order.reverse();
     const seg=(label,opts,cur,on)=>h('div',{cls:'fam-pick',role:'group','aria-label':label},opts.map(([v,t,s,m])=>h('button',{type:'button','data-k':label+v,'aria-pressed':String(v===cur),on:()=>{on(v);heir(label+v)}},h('b',{text:t}),s&&h('span',{text:s}),m&&h('small',{text:m}))));
     const go=btn('',hand,'go'),begin=()=>{const n=d.name.trim();go.textContent=n?`Give ${n} the key`:'They need a name';go.disabled=!n};begin();
     const n=Object.entries(S().items).filter(([k])=>story.items[k]?.value>0).reduce((a,[,v])=>a+v,0),top=rpg.el()?.querySelector?.('.fam-heir .rpg-scroll')?.scrollTop||rpg.el()?.querySelector?.('.rpg-scroll')?.scrollTop||0;
     page('heir','Who takes the key?','',[seg('Who',Object.entries(KIN).map(([k,[t,s]])=>[k,t,s]),d.relation,v=>{d=draftOf(v,d.sex,d);put_()}),
-      h('div',{cls:'fam-name'},name,h('button',{type:'button','data-k':'reroll',text:'Another look',on:()=>{d=draftOf(d.relation,d.sex,d);put_();heir('reroll')}})),
+      h('div',{cls:'fam-name'},order),h('div',{cls:'fam-name'},h('button',{type:'button','data-k':'reroll',text:d.own?'Another look':'Another name and look',on:()=>{d=draftOf(d.relation,d.sex,d);put_();heir('reroll')}}),h('button',{type:'button','data-k':'swap',text:nm.first?'Put the family name last':'Put the family name first',on:()=>{nm.first=!nm.first;named();heir('swap')}})),
       h('div',{cls:'fam-sex'},seg('Sex',[[0,'Male'],[1,'Female']],d.sex,v=>{d=draftOf(d.relation,v,d);put_()})),
       h('p',{cls:'dim',text:'You can change every detail of their looks later, under Character.'}),
       h('h3',{text:'What they did before'}),seg('Past',bgs.map(b=>[b.id,b.name,b.desc,Object.entries(b.skills||{}).map(([s,v])=>`${SK[s]} ${v}`).join('   ')]),d.bg,v=>{d.bg=v;put_()}),
@@ -123,9 +162,10 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
     const fates=Object.fromEntries(Object.entries(story.farewell?.fates||{}).map(([id,f])=>[id,(Array.isArray(f)?f:[f]).find(passes)]).filter(x=>x[1]?.id)),news=Object.values(fates).map(f=>say(f.text)).filter(Boolean);for(const k in fates)fates[k]=fates[k].id;
     const remembered=(story.farewell?.remembered||[]).filter(passes).map(r=>say(r.text)).filter(Boolean).slice(0,3),facts=safe(()=>copy(story.farewell?.facts?.(g)||{}),{});
     const lk={...cleanLook(d.look),name:d.name,own:true},sd=()=>{let n;do n=1+Math.floor(Math.random()*99999);while(n==seed());return n},ns=sd(),later=many(story.farewell?.later?.[d.relation]||WORD.later[d.relation]).map(x=>fill(x,{heir:d.name,parent:old}));
-    const ok=rpg.handover({story:nextId(),relation:d.relation,name:d.name,look:lk,parentLook:pl,bg:d.bg,trait:t,ending:end.name||(story.main?`${story.quests[story.main]?.title||'The story'}, settled`:'A quiet life'),text:say(end.text)||(story.main?say(own(story.quests[story.main]?.stages,e.end)):'Lived here, knew the stairs, and was known on them.'),remembered,facts,fates,news,keepsakes:picks,carry:story.carryFlags||[]},
+    const mine_=S().flags,fn0=mine_.fam_name;mine_.fam_name=packName(heirName(d));
+    const ok=rpg.handover({story:nextId(),relation:d.relation,name:d.name,look:lk,parentLook:pl,bg:d.bg,trait:t,ending:end.name||(story.main?`${story.quests[story.main]?.title||'The story'}, settled`:'A quiet life'),text:say(end.text)||(story.main?say(own(story.quests[story.main]?.stages,e.end)):'Lived here, knew the stairs, and was known on them.'),remembered,facts,fates,news,keepsakes:picks,carry:[...(story.carryFlags||[]),'fam_name']},
       s=>{const saved=snapshot(store).saved;return writeAll(store,{...saved,rpg:s,look:lk,seed:ns,pos:null,seen:null,bg:s.bg})});
-    if(!ok){rpg.toast('The handover could not be saved, so nothing has changed.');preview?.(null);return false}
+    if(!ok){if(fn0===undefined)delete mine_.fam_name;else mine_.fam_name=fn0;rpg.toast('The handover could not be saved, so nothing has changed.');preview?.(null);return false}
     arrive({kind:'heir',seed:ns,look:lk,bg:S().bg,from},[...later.map((x,i)=>h('p',{text:x,cls:!i&&x.length<40?'when':null}))],{heir:d.name,parent:old});return true}finally{busy=false}}
   // the curtain stays down while the page rebuilds the city
   function arrive(p,first,m){step='later';const go=btn('One moment…',close,'go first');go.disabled=true;
@@ -153,25 +193,33 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
     pane.append(leaf(g.name,`${kin(s.heir?.relation,s.family.length)}Day ${s.day}.`,look(),t&&h('p',{text:`${TRAIT[t.skill]}, from ${t.from}.`}),said.length?[h('h4',{text:'Kept with a reason'}),said.map(k=>h('p',{cls:'keep'},h('b',{text:k.name}),h('span',{text:` ${k.by}: “${k.line}”`})))]:h('p',{text:s.gen>1?'':'This is the first page. The rest of the book is blank, and smells of glue.'}),handed.length&&h('p',{cls:'also',text:`Also in the drawer: ${handed.map(k=>k.name).join(', ')}.`})),
       ...s.family.map((l,i)=>leaf(l.name,`${kin(l.relation,i)}${l.work?l.work+'. ':''}${l.days} ${l.days==1?'day':'days'} in the story.`,l.look||null,l.ending&&h('h4',{text:l.ending}),l.text&&h('p',{text:l.text}),l.remembered.length&&h('ul',{},l.remembered.map(r=>h('li',{text:r}))),l.open.length&&h('p',{cls:'also',text:`Left for another day: ${l.open.join(', ')}.`}),l.news.length&&h('details',{},h('summary',{text:'What became of the neighbours'}),l.news.map(x=>h('p',{text:x}))))).reverse());
     const e=can(),st=stage();side.append(...[h('h3',{text:st?'The last evening':'This life'}),h('p',{text:!s.started?'Nobody lives here yet.':st?'The notice is up. You can still change your mind.':e?'The main story is settled. Stay as long as you like, or begin the last chapter.':story.main?'When the main story is settled, you can hand the key to somebody new.':story.after?.line||WORD.after.line}),
-      st?[btn({notice:'Go to the table',table:'Back to the table',keep:'Pack the bag',key:'Take down the key',heir:'Choose who comes next'}[st],resume,'go'),btn('Take the notice down',()=>{rpg.farewell(null);rpg.farewell({no:true});rpg.openTab('family')})]:e&&btn('Begin the last chapter',ask,'go'),
+      st?[btn({notice:'Go to the table',table:'Back to the table',keep:'Pack the bag',key:'Take down the key',heir:'Choose who comes next'}[st],resume,'go'),btn('Take the notice down',()=>{rpg.farewell(null);rpg.farewell({ask:S().day+7});point();rpg.openTab('family')})]:e&&btn('Begin the last chapter',ask,'go'),
       h('h3',{text:'Save file'}),note,btn('Save a copy',()=>{note.textContent=`Saved a copy: ${exportFile()}`}),btn('Load a copy',()=>file.click()),file,btn('Begin a new family…',newFamily)].flat().filter(Boolean))}
   rpg.addTab({id:'family',label:'Family',render:book},'set');
 
   /* ---------- moments ---------- */
   function resume(){const f={notice:table,table,keep,key,heir}[stage()];if(f)f();else ask();return!!f}
-  function maybe(){if(busy||rpg.isOpen()||!S().started||!ready())return;const w=mine(),home=g.place==at();if(!home)visit=false;
-    if(w.stage){if(w.stage=='notice'&&home&&!visit){visit=true;page('door','The table is ready','',P([at()=='tea'?'The shutters are down, but the lamps are lit. Inside, somebody is counting chairs, and somebody else is counting them again.':'Through your own door you can hear plates, and somebody telling somebody else to sit further down.']),[btn('Go in',table,'first go'),btn('Not yet',close)])}return}
-    const e=rpg.ended();if(e&&story.main&&!w.no&&S().day>=e.day+3&&S().day>=(w.ask||0))ask()}
-  rpg.onChange(()=>{const l=look?.();if(!busy&&step!='later'&&S().started&&S().hair0==null&&l?.hairC>=0&&l.hairC<5)S().hair0=l.hairC;if(!rpg.isOpen())setTimeout(maybe,0)});
+  function maybe(){if(busy||rpg.isOpen()||!S().started||!ready())return;const w=mine(),spot=w.stage?at():story.farewell?.at,there=g.place&&g.place==spot;if(!there)visit=false;
+    if(w.stage){if(w.stage=='notice'&&there&&!visit){visit=true;const l=left(g,story);page('door','The table is ready','',P(story.farewell?.door||[at()=='tea'?'The shutters are down, but the lamps are lit. Inside, somebody is counting chairs, and somebody else is counting them again.':'Through your own door you can hear plates, and somebody telling somebody else to sit further down.']).concat(l.length?h('p',{cls:'dim',text:`You have not yet said goodbye to ${names(l)}.`}):[]),[btn('Go in',table,'first go'),btn('Not yet',close)])}return}
+    if(!lead())return;point();if(!g.flag('fam_told'))return told();const e=rpg.ended();
+    if(!story.farewell?.from&&there&&!visit&&g.flag('fam_asked')!==S().day){visit=true;return ask()}
+    if(S().day>=e.day+3&&S().day>=(w.ask||0))ask()}
+  rpg.onChange(()=>{point();const l=look?.();if(!busy&&step!='later'&&S().started&&S().hair0==null&&l?.hairC>=0&&l.hairC<5)S().hair0=l.hairC;if(!rpg.isOpen())setTimeout(maybe,0)});
   // a save that cannot be read is put aside, never overwritten in silence
-  function start(){if(rpg.hasGame()){if(works(store))store.set('lastgood',snapshot(store));setTimeout(maybe,0);return'ok'}
+  function start(){if(rpg.hasGame()){point();if(works(store))store.set('lastgood',snapshot(store));setTimeout(maybe,0);return'ok'}
     const raw=store.raw?store.raw('rpg'):store.get('rpg');if(raw==null||raw==='null'||raw==='')return'new';store.set('broken',raw);const good=['lastgood','backup'].map(k=>store.get(k)).find(b=>b?.kind==KIND&&rpg.clean(b.saved?.rpg)),note=h('p',{cls:'rpg-note',role:'status'}),file=picker(t=>{note.textContent=t});
     page('broken','Your save could not be read','',[h('p',{text:good?`The last good copy is of ${good.saved.look?.name||'your family'}, day ${good.saved.rpg.day}. The damaged save has been put aside.`:'There is no older copy in this browser. If you have a save file, you can load it. The damaged save has been put aside.'}),note],[good&&btn('Go back to the good copy',()=>{const r=importText(JSON.stringify(good),'brokenset');if(r.ok)close();else note.textContent=r.why},'first go'),btn('Load a copy',()=>file.click(),good?'':'first'),file,btn('Start again',close)]);return'broken'}
   // tests: family.jump('table',{end:110}) settles the story if need be, then opens that step
-  function jump(to,o={}){if(story.main&&!rpg.ended())g.setStage(story.main,o.end||story.quests[story.main].done[0]);if(!story.main)while(!can())g.sleep();if(to=='ended')return stage();if(to=='ask')return ask();const i=STEP.indexOf(to);if(i<0)return false;rpg.farewell({stage:to,...(i>1&&!mine().picks.length?{picks:[{id:things()[0].id,line:0}]}:{})});({notice,table,keep,key,heir})[to]();return stage()}
+  function jump(to,o={}){if(story.main&&!rpg.ended())g.setStage(story.main,o.end||story.quests[story.main].done[0]);if(!story.main)while(!can())g.sleep();if(to=='ended')return stage();if(to=='ask')return ask();const i=STEP.indexOf(to);if(i<0)return false;if(!g.flag('fam_dear'))g.setFlag('fam_dear',dear().join(','));if(S().quests.farewell)g.setStage('farewell',10);rpg.farewell({stage:to,...(i>1&&!mine().picks.length?{picks:[{id:things()[0].id,line:0}]}:{})});({notice,table,keep,key,heir})[to]();return stage()}
   return{start,resume,ask,hand,newFamily,exportFile,exportText,importText,can,jump,stage,step:()=>step,flush:()=>{const r=arrive.run;arrive.run=null;r?.()},
     onHandover:f=>{subs.add(f);return()=>subs.delete(f)},onNew:f=>{freshCb.add(f);return()=>freshCb.delete(f)}}}
-/* Hooks for main.js
+/* Hooks for the story, all optional, inside story.farewell (T as in SPEC.md, Families):
+   goodbye:{npcId:T}  once the notice is up, the first thing that person says (once each). The five who like the player most are marked in the city
+   from:'ng'          who carries the notice when the story ends (tap: ng). Without it, a notice hangs in the Lucky Court lobby
+   lead:T             the journal line until the player has answered
+   place:'tea'        where the table stands (tap: tea, others: home)        door:P   the words on arriving there
+   g.stage('farewell') is 5 until the player says yes, and 10 once the notice is up.
+   Hooks for main.js
    const story=library({...stories,free});recover(store);   // both from story.js; before reading look, seed, bg
    family=createFamily({rpg,story,store,look:()=>look,seed:()=>city.seed,people:{heirLook,randomLook},ready:()=>play&&!intro,
      preview(look|null),      // show somebody on the street while they are being chosen; null puts the player back

@@ -32,13 +32,15 @@ function statics(sid,story){const{items,quests,npcs,objects,backgrounds}=story,s
         if(p.check){if(!SK.includes(p.check.skill)||p.check.dc<2||p.check.dc>6)E(at,n,'check');if(!p.fail)E(at,n,'check without fail')}}}
     for(const n in N)if(!used.has(n))E(at,'node never linked',n)}
   for(const l of[npcs,objects]){const seen={};for(const[id,o]of Object.entries(l)){const s=o.place+o.slot;if(seen[s])E('shared slot',s,seen[s],id);seen[s]=id}}
-  for(const[id,q]of Object.entries(quests)){if(sid!='tap'&&!id.startsWith('ad_'))E('quest id prefix',id);for(const d of q.done)if(!q.stages[d])E(id,'done stage',d);for(const s in q.stages)if(!q.done.includes(+s)&&!q.where?.[s])E(id,'no place for stage',s)}
+  for(const[id,q]of Object.entries(quests)){if(id=='farewell')continue;if(sid!='tap'&&id!='farewell'&&!id.startsWith('ad_'))E('quest id prefix',id);for(const d of q.done)if(!q.stages[d])E(id,'done stage',d);for(const s in q.stages)if(!q.done.includes(+s)&&!q.where?.[s])E(id,'no place for stage',s)}
+  // camera cues: the text must stand alone, the cue only has to name people who exist
+  for(const[k,id,o]of H)for(const[n,d]of Object.entries(nodesOf(o)))if(d.stage){const c=d.stage;if(!c.fx&&!c.clip)E(k,id,n,'empty cue');if(c.fx&&!'jet plate kite tap table meeting letter son bell dark'.split(' ').includes(c.fx))E(k,id,n,'unknown scene',c.fx);if(c.actor&&c.actor!='me'&&!npcs[c.actor])E(k,id,n,'cue actor',c.actor)}
   for(const b of backgrounds){const v=SK.map(k=>b.skills[k]);if(v.reduce((a,c)=>a+c)!=12||v.some(x=>x<1||x>6))E('skills',b.id);for(const i in b.items||{})if(!items[i])E('bg item',b.id,i)}
   const jobs=mainSrc.match(/const JOB=\{.*\}/);if(jobs)for(const j of[...jobs[0].matchAll(/'([^']+)'/g)].map(m=>m[1]).concat('Food cart owner'))if(!story.small.byJob[j])E('no small talk for',j);
   for(const r of story.rumours){const l=r.lead;if(!l||!(l.place||l.npc||l.item))E('rumour without lead',r.text.slice(0,40));else{if(l.place&&!PLACES.includes(l.place))E('lead place',l.place);if(l.npc&&!npcs[l.npc])E('lead npc',l.npc);if(l.npc&&l.place&&npcs[l.npc]?.place!=l.place)E('lead npc is elsewhere',l.npc,l.place);if(l.item&&!items[l.item])E('lead item',l.item);
     if(l.place&&!H.some(([,,o])=>o.place==l.place))E('lead to an empty place',l.place)}
     if(sid=='tap'&&r.id&&!src.includes(`found('${r.id}'`)&&!src.includes(`'l_${r.id}'`))E('lead without pay-off',r.id)}
-  const set=new Set([...src.matchAll(/(?:setFlag|once|heard)\('(\w+)'/g)].map(m=>m[1])),dyn=/^(vote_|t_|c_|gift_|home_|bucket|work_|l_|ks_)/;for(const[,f]of src.matchAll(/flag\('(\w+)'\)/g))if(!set.has(f)&&!dyn.test(f))E('flag read but never set',f);
+  const set=new Set([...src.matchAll(/(?:setFlag|once|heard)\('(\w+)'/g)].map(m=>m[1])),dyn=/^(vote_|t_|c_|gift_|home_|bucket|work_|l_|ks_|bye_|ad_co_)/;for(const[,f]of src.matchAll(/flag\('(\w+)'\)/g))if(!set.has(f)&&!dyn.test(f))E('flag read but never set',f);
   if(sid!='tap')for(const f of set)if(!f.startsWith('ad_'))E('flag prefix',f);
   if(story.bucket){const l=[...story.bucket.neighbours,...Object.values(story.bucket.vendors).flatMap(v=>[...v.under,...v.caught,...v.clean])];for(const x of l)if(x.length>130)E('bucket line too long',x);for(const v in story.bucket.vendors)if(!npcs[v]?.shop)E('bucket vendor',v)}
   if(plan)for(const e of Object.values(plan.ends))if(!quests[plan.main].done.includes(e))E('ending',e)}
@@ -50,11 +52,11 @@ function game(sid,story,bgId,seed,mode,past){
   const{items,quests,npcs,objects,backgrounds}=story,plan=PLAN[sid]||{steer:{}},seen=visited[sid]??=new Set,broke=mode=='broke',master=mode=='master';
   const R=rng(seed),b=backgrounds.find(x=>x.id==bgId),S={bg:bgId,money:master?900:broke?0:b.money??150,day:1,items:{...(b.items||(past?.parent?{teatin:1,bandage:1}:{}))},q:{},f:{},like:{},sk:Object.fromEntries(SK.map(k=>[k,master?10:b.skills[k]])),gifts:{}},cnt={};
   const Q=q=>quests[q]||sid=='free'||err(sid,'unknown quest',q),I=i=>items[i]||err(sid,'unknown item',i),N=n=>npcs[n]||err(sid,'unknown npc',n);
-  const g={stage:q=>(Q(q),S.q[q]||0),setStage(q,n){if(!Q(q)?.stages[n])err(sid,'unknown stage',q,n);if(n<=(S.q[q]||0))return;if(quests[q].done.includes(S.q[q]))err(sid,'finished quest moved',q,S.q[q],n);S.q[q]=n;stagesSeen.add(sid+q+n)},
+  const g={stage:q=>(Q(q),S.q[q]||0),setStage(q,n){if(!Q(q)?.stages[n])err(sid,'unknown stage',q,n);if(n<=(S.q[q]||0))return;if(quests[q].done.includes(S.q[q]))err(sid,'finished quest moved',q,S.q[q],n);S.q[q]=n;stagesSeen.add(sid+q+n);txt(quests[q].stages[n],'journal '+q+n)},
     has:(i,n=1)=>(I(i),(S.items[i]||0)>=n),give(i,n=1){I(i);S.items[i]=(S.items[i]||0)+n;if(!(items[i].value>0)&&S.items[i]>1)err(sid,'duplicate quest item',i)},take(i,n=1){if(!g.has(i,n))return false;S.items[i]-=n;return true},
     get money(){return S.money},pay(n){if(S.money<n)return false;S.money-=n;return true},earn(n){if(!(n>0))err(sid,'earn',n);if(!broke)S.money+=n},flag:k=>S.f[k]??false,setFlag(k,v=true){S.f[k]=v},
     skill:k=>SK.includes(k)?Math.floor(S.sk[k]+1e-6):err(sid,'skill',k),train(k,a=.1){if(!SK.includes(k)||!(a>0))err(sid,'train',k,a);S.sk[k]=Math.min(10,S.sk[k]+a)},like:n=>(N(n),S.like[n]??50),addLike(n,a){if(!Number.isFinite(a))err(sid,'addLike',n,a);S.like[n]=Math.max(0,Math.min(100,g.like(n)+a))},
-    name:'Tester',get bg(){return S.bg},place:null,sleep(){S.day++},get day(){return S.day},...past};
+    hour:seed%3?seed%24:undefined,name:'Tester',get bg(){return S.bg},place:null,sleep(){S.day++},get day(){return S.day},...past};
   const txt=(t,at)=>{const s=typeof t=='function'?t(g):t;if(typeof s!='string'||!s.trim()||/undefined|NaN|\[object|\*|null|~/.test(s))err(sid,'bad text',at,s);return s};
   const pass=x=>!x.if||x.if(g);
   const pick=(l,key,noise)=>{let best=null,bs=1e9;for(const o of l){const s=noise?R():(cnt[key(o)]||0)+R()*.9;if(s<bs)bs=s,best=o}if(best)cnt[key(best)]=(cnt[key(best)]||0)+1;return best};
@@ -74,11 +76,27 @@ function game(sid,story,bgId,seed,mode,past){
     if(harm)for(const i in items)if(g.has(i)&&items[i].value>0)acts.push({k:'sell~'+i,run(){S.money+=1;S.items[i]--}},{k:'waste~'+i,run(){S.money=0}});
     for(const r of story.rumours)if(pass(r))txt(r.text,'rumour');if(!story.rumours.some(pass))err(sid,'no rumour');
     pick(acts,a=>a.k,noise).run();if(S.money<0)err(sid,'money')}
-  story.start(g);for(const p of story.intro)txt(p,'intro');return{g,S,step,talk:(id,k)=>{const n=npcs[id],l=n.topics.filter(pass);if(pass(n)&&l.length)for(let i=0;i<4;i++)run(n,'npc:'+id,l[(k+i)%l.length].node,-1,true)},done:q=>quests[q].done.includes(S.q[q])}}
+  story.start(g);for(const p of story.intro)txt(p,'intro');return{g,S,step,greet:id=>txt(npcs[id].greet.find(pass).text,'greet '+id),bye(id){const t=npcs[id].topics.find(t=>t.id=='goodbye'&&pass(t));if(t)run(npcs[id],'npc:'+id,t.node,null,true);return!!t},rest:()=>run(objects.bed,'obj:bed','b',null,true),talk:(id,k)=>{const n=npcs[id],l=n.topics.filter(pass);if(pass(n)&&l.length)for(let i=0;i<4;i++)run(n,'npc:'+id,l[(k+i)%l.length].node,-1,true)},done:q=>quests[q].done.includes(S.q[q])}}
 
 /* ---- playthroughs ---- */
 const stat={};let seed=1,worst=0;const pasts=[];
 const say=(t,g)=>typeof t=='function'?t(g):Array.isArray(t)?say(t.find(x=>!x.if||x.if(g))?.text,g):t;
+// the last days: the notice is up, everybody knows, everybody can be said goodbye to, and the pointer runs dry only then
+let lastN=0;
+function lastTest(sid,story,G){const F=story.farewell,g=G.g,ids=Object.keys(story.npcs),k=lastN++;if(!F?.visit)return err(sid,'no farewell');
+  const T=(t,at)=>{const v=say(t,g);if(typeof v!='string'||!v.trim()||/undefined|NaN|\[object|~|null/.test(v))err(sid,'farewell bad text',at,v);return v},P=(p,at)=>(typeof p=='function'?p(g):p).forEach(t=>T(t,at));
+  for(const f of['ask','notice','tableIntro','tableEmpty','key'])P(F[f],f);for(const r of['child','sibling','ward'])P(F.later[r],r);
+  for(const t of F.table){if(!story.npcs[t.npc])err(sid,'table npc',t.npc);T(t.dish,'dish');T(t.text,'table '+t.npc)}
+  const seenLines=new Set;for(const t of F.table){const v=say(t.text,g);if(seenLines.has(v))err(sid,'two guests say the same',v);seenLines.add(v)}
+  const ks=F.keepsakes.filter(x=>!x.if||x.if(g));if(!ks.length)err(sid,'no keepsake');for(const x of F.keepsakes){if(x.item&&!story.items[x.item])err(sid,'keepsake item',x.item);if(x.lines.length!=3)err(sid,'keepsake lines',x.id);x.lines.forEach(l=>T(l,x.id))}
+  if(F.remembered.filter(x=>!x.if||x.if(g)).length<3)err(sid,'too little remembered');
+  for(const id of ids){const f=F.fates[id]?.find(x=>!x.if||x.if(g));if(!f)err(sid,'no fate',id);else{T(f.text,'fate '+id);if(!['stayed','upstairs','away','handed'].includes(f.id))err(sid,'fate id',id)}}
+  if(!story.ends[g.stage(PLAN[sid].main)])err(sid,'ending has no name');JSON.stringify(F.facts(g));
+  const save=JSON.stringify([G.S.q,G.S.f,G.S.like]);G.S.q.farewell=10;const q=story.quests.farewell;
+  for(let n=0;n<=ids.length;n++){T(q.stages[10](g),'quest line');const w=q.where[10](g),a=q.aim[10](g),v=F.visit(g);if(!PLACES.includes(w))err(sid,'farewell place',w);if(a.some(x=>!story.npcs[x]))err(sid,'farewell aim');if(!v.length)break;if(!G.bye(v[0]))err(sid,'no goodbye from',v[0])}
+  if(F.visit(g).length)err(sid,'goodbyes never end');
+  for(const id of ids){G.S.f['bye_'+id]=false;G.S.like[id]=k%2?20:80;const a=G.greet(id);if(!G.bye(id))err(sid,'no goodbye from',id);if(G.greet(id)==a)err(sid,'same words after goodbye',id)}
+  [G.S.q,G.S.f,G.S.like]=JSON.parse(save)}
 const lastDays=[];
 function pastOf(G,k){const F=stories.tap.farewell,g=G.g,ks=F.keepsakes.filter(x=>!x.if||x.if(g)).filter((x,i)=>(i+k)%3).slice(0,3),fate={};lastDays.push(k);
   const T=(t,at)=>{const v=say(t,g);if(typeof v!='string'||!v.trim()||/undefined|NaN|\[object|~/.test(v))err('farewell bad text',at,v);return v},P=(p,at)=>(typeof p=='function'?p(g):p).forEach(t=>T(t,at));
@@ -91,27 +109,30 @@ function pastOf(G,k){const F=stories.tap.farewell,g=G.g,ks=F.keepsakes.filter(x=
   if(!F.fates.kwok||JSON.stringify(F.facts(g)).includes('null'))err('facts');if(!stories.tap.ends[g.stage('water')])err('ending has no name');
   const has=id=>ks.some(x=>x.id==id||x.item==id);
   return{parent:{name:'Mei',end:g.stage('water'),ending:stories.tap.ends[g.stage('water')]?.name,relation:null,days:g.day,facts:F.facts(g),remembered:rem.map(x=>x.id)},heir:{relation:['child','sibling','ward'][k%3],trait:null},gen:2,elder:['Mei'],fate:id=>fate[id],keepsake:has}}
-function walk(sid,story){const plan=PLAN[sid],qids=Object.keys(story.quests),bgs=story.backgrounds;
+function walk(sid,story){const plan=PLAN[sid],qids=Object.keys(story.quests).filter(q=>q!='farewell'),bgs=story.backgrounds;
   const finish=(G,target,label,only)=>{let i=0;const want=only||qids;for(;i<15000&&!want.every(G.done);i++)G.step(target,false,false,i%2000>=600);worst=Math.max(worst,i);
-    const bad=want.filter(q=>!G.done(q));if(bad.length)err('STUCK',sid,label,bad.map(q=>q+'@'+G.S.q[q]).join(' '));else if(target!=null&&G.S.q[plan.main]!=target)err('WRONG END',sid,label,G.S.q[plan.main]);stat[sid+' '+label]=(stat[sid+' '+label]||0)+1};
+    const bad=want.filter(q=>!G.done(q));if(bad.length)err('STUCK',sid,label,bad.map(q=>q+'@'+G.S.q[q]).join(' '));else if(target!=null&&G.S.q[plan.main]!=target)err('WRONG END',sid,label,G.S.q[plan.main]);stat[sid+' '+label]=(stat[sid+' '+label]||0)+1;if(!bad.length&&!only)lastTest(sid,story,G)};
   let n=0;const P=()=>sid=='tap'?undefined:n%11==10?(n++,undefined):pasts[n++%pasts.length];
   for(const[name,end]of Object.entries(plan.ends))for(const b of bgs)for(let k=0;k<SIZE;k++){
     for(const mode of['pass','fail','rand','master']){const G=game(sid,story,b.id,seed++,mode,P());finish(G,end,`${mode}/${name}`);if(sid=='tap'&&k<2&&!qids.some(q=>!G.done(q)))pasts.push(pastOf(G,pasts.length))}
     // all checks fail and there is never any money: the main quest must still end as chosen
     const Z=game(sid,story,b.id,seed++,'broke',P());finish(Z,end,`broke/${name}`,[plan.main,...(plan.last?[plan.last]:[])]);
     const G=game(sid,story,b.id,seed++,k%2?'fail':'rand',P());for(let i=0;i<200+k*150;i++)G.step(-1,true,true);finish(G,end,`careless/${name}`)}
+  // the clock runs out: a player who sleeps through it can still reach every ending
+  for(const[name,end]of Object.entries(plan.ends))for(let k=0;k<SIZE*2;k++){const G=game(sid,story,bgs[k%bgs.length].id,seed++,k%2?'fail':'rand',P());for(let i=0;i<9000&&(G.S.q[plan.main]||0)<(sid=='tap'?70:50);i++)G.step(-1,false,false,i%600>300);
+    for(let i=0;i<12;i++)G.rest();if(!G.S.f[sid=='tap'?'pumpstop':'ad_late'])err(sid,'the clock did not run out');finish(G,end,`too late/${name}`,[plan.main])}
   for(let k=0;k<SIZE*25;k++){const G=game(sid,story,bgs[k%bgs.length].id,seed++,'rand',P());for(let i=0;i<5000&&!G.done(plan.main);i++)G.step(null,true,true);const l=sid+' free/'+G.S.q[plan.main];stat[l]=(stat[l]||0)+1;if(!G.done(plan.main))err('STUCK free',sid)}
   // rare rooms: a rich and skilled player visits every topic in order, on several days, at every stage
   for(let k=0;k<SIZE*9;k++){const G=game(sid,story,bgs[k%bgs.length].id,seed++,['pass','fail','master'][k%3],P()),ends=Object.values(plan.ends);G.S.money=2000;for(let i=0;i<5000;i++)G.step(i<3000?-1:ends[k%ends.length],false,false,i%500>250)}
   // first meetings: a stranger who fails every check, at every stage of the main quest
   for(const st of Object.keys(story.quests[plan.main].stages).map(Number).filter(x=>!story.quests[plan.main].done.includes(x)))for(const id in story.npcs)for(let t=0;t<12;t++){const G=game(sid,story,bgs[t%bgs.length].id,seed++,'fail',P());G.g.setStage(plan.main,st);G.g.earn(100);G.talk(id,t)}
   for(const[k,id,o]of holdersOf(story))for(const nn in nodesOf(o))if(!visited[sid].has(`${k}:${id}/${nn}`))err(sid,'node never reached',k,id,nn);
-  for(const q in story.quests)for(const s in story.quests[q].stages)if(!stagesSeen.has(sid+q+s))err(sid,'stage never reached',q,s);
+  for(const q in story.quests)for(const s in story.quests[q].stages)if(q!='farewell'&&!stagesSeen.has(sid+q+s))err(sid,'stage never reached',q,s);
   const text=(SRC[sid]||'').replace(/\/\*[\s\S]*?\*\//g,''),words=[...text.matchAll(/'((?:[^'\\\n]|\\.){12,})'/g)].reduce((a,m)=>a+m[1].split(/\s+/).length,0);
   console.log(sid+':',Object.keys(story.npcs).length,'people,',Object.keys(story.objects).length,'objects,',Object.keys(story.items).length,'items,',qids.length,'quests,',story.rumours.length,'rumours, about',words,'words')}
 for(const[sid,story]of Object.entries(stories)){statics(sid,story);walk(sid,story)}
 if(stories.address){if(stories.tap.items!==stories.address.items)err('the stories do not share one item table');
-  const k=new Set(stories.tap.farewell.keepsakes.map(x=>x.id));for(const[,x]of SRC.address.matchAll(/'(k_\w+)'/g))if(!k.has(x))err('unknown keepsake',x);
+  const k=new Set([...stories.tap.farewell.keepsakes,...stories.address.farewell.keepsakes].map(x=>x.id));for(const[,x]of SRC.address.matchAll(/'(k_\w+)'/g))if(!k.has(x))err('unknown keepsake',x);
   for(const n of Object.values(stories.address.npcs))if(n.childOf&&!stories.tap.npcs[n.childOf])err('childOf',n.name);
   const fr=mod.free,G=game('free',fr,'clerk',5,'rand',pasts[0]);for(let i=0;i<4000;i++)G.step(null,true,false,i%600>300);if(Object.keys(G.S.q).length)err('free story started a quest');console.log('free: day',G.g.day,'money',G.g.money)}
 console.log(stat,'longest run',worst,'steps');if(errs.size){console.error([...errs].slice(0,50).join('\n'));console.error(errs.size+' problems');process.exit(1)}console.log('story ok');

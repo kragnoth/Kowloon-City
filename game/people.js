@@ -74,9 +74,66 @@ export class People{
   weights(l){const w=Array(8).fill(0);w[l.sex*4+l.build]=1;return w}
   make(look){return new Person(this,look)}
 }
-// dance clips for play(name): steps of [arms, up on the toes, turning, seconds]
-const ARMS={first:[[.50,-.80,.30],[-.40,-.52,.62],[.8,.2,-.4],[.75,.25,.6]],second:[[.93,-.20,.28],[.86,-.05,.48],[0,1,0],[.1,.9,-.2]],over:[[.50,.84,.20],[-.46,.88,.10],[.8,-.4,-.3],[.85,.45,-.1]]};
-export const CLIPS={first:[['first',0,0,4]],overhead:[['over',1,0,4]],turn:[['over',1,1,6]],ballet:[['first',0,0,2.8],['second',0,0,2.6],['over',1,0,2.6],['over',1,1,6.6],['second',0,0,2.8]]};
+// ---------- acting: short clips of poses for play(name). A hand is [out from its own shoulder, up, forward] in metres, with the way the back of the hand faces
+const CH={L:0,Lb:3,Lw:6,Le:7,R:8,Rb:11,Rw:14,Re:15,lean:16,twist:17,side:18,head:19,dip:22,shift:23,sit:24,out:25,toes:26,foot:27,fw:30,point:31,spin:32,mouth:33,shake:34},NC=35;
+// o: poses given as plain names below; both arms at once with A
+const pose=o=>{const v=new Float32Array(NC),set=(k,a)=>[].concat(a).forEach((x,i)=>v[CH[k]+i]=x),arm=(k,a)=>{set(k,a[0]);set(k+'b',a[1]);v[CH[k+'w']]=1;v[CH[k+'e']]=a[2]||0};for(const k in o)if(k=='A'){arm('L',o.A);arm('R',o.A)}else if(k=='L'||k=='R')arm(k,o[k]);else{set(k,o[k]);if(k=='foot')v[CH.fw]=1}return v};
+const IN=[.9,.3,.3],DN=[.15,1,.1],UP=[0,-1,.15],FWD=[.25,.15,-1],TAU=2*PI;
+const FIRST=[[-.05,-.40,.20],[.7,.1,.7],.9],SECOND=[[.45,-.10,.16],[.1,1,-.25],.5],OVER=[[-.06,.47,.09],[.8,.55,0],1],HIPS=[[.09,-.40,.03],[.5,.2,1],1],BELLY=[[-.10,-.33,.19],[.35,.15,1],.4],FOLD_L=[[-.25,-.21,.21],[.2,.35,1],.35],FOLD_R=[[-.23,-.27,.25],[.2,.35,1],.35],BOWL=[[-.07,-.22,.27],UP,.1],WORK=[[-.05,-.38,.31],DN,.35];
+const BR=(x,l,t)=>({L:[[-.10+x,-.46,.30],[.7,.3,.5],.3],R:[[-.17-x*.6,-.12,.27],[.6,.2,.6],.6],twist:x*1.5,lean:l,head:[.28,-x*.8,0],shift:x*.12});
+// [seconds, pose] keys; loop: repeats until stopped; walk: arms go on while walking; hold: the second where p.hold=true keeps it; prop: a thing in the hands
+export const CLIPS=Object.fromEntries(Object.entries({
+  first:{loop:1,k:[[0,{A:FIRST,out:.8,head:[-.1,0,0]}],[4,{A:FIRST,out:.8,head:[-.1,0,0]}]]},
+  overhead:{loop:1,k:[[0,{A:OVER,out:.6,toes:1,head:[-.2,0,0]}],[4,{A:OVER,out:.6,toes:1,head:[-.2,0,0]}]]},
+  turn:{loop:1,k:[[0,{A:OVER,out:.6,toes:1,head:[-.2,0,0]}],[6,{A:OVER,out:.6,toes:1,head:[-.2,0,0],spin:TAU}]]},
+  // practice at the chalk line, round and round
+  ballet:{loop:1,k:[[0,{A:FIRST,out:.8}],[2.6,{A:FIRST,out:.8,dip:.05}],[4.4,{A:SECOND,out:.8,head:[-.1,.2,0]}],[6.2,{A:SECOND,out:.8,dip:.09}],[8,{A:OVER,out:.6,toes:1,head:[-.2,0,0]}],[14,{A:OVER,out:.6,toes:1,head:[-.2,0,0],spin:TAU}],[16,{A:SECOND,out:.8,spin:TAU}],[18,{A:FIRST,out:.8,spin:TAU}]]},
+  solo:{hold:8.2,k:[[0,{}],[1,{A:FIRST,out:.8,head:[-.08,0,0]}],[1.9,{A:SECOND,out:.8,dip:.09,head:[-.05,.25,0]}],[2.7,{A:OVER,out:.35,toes:1,foot:[0,.44,.15],point:.9,head:[-.18,0,0]}],[5.4,{A:OVER,out:.35,toes:1,foot:[0,.44,.15],point:.9,head:[-.18,0,0],spin:TAU}],[6.2,{A:SECOND,out:.7,dip:.04,spin:TAU}],
+    [7.2,{L:[[.05,.17,.46],[.2,1,0],.4],R:[[.47,-.02,-.10],[.1,1,-.2],.4],lean:.30,shift:.075,foot:[0,.72,-.84],point:2.6,head:[-.42,0,0],spin:TAU}],[8.6,{L:[[.04,.21,.46],[.2,1,0],.4],R:[[.47,.0,-.12],[.1,1,-.2],.4],lean:.33,shift:.075,foot:[0,.76,-.86],point:2.65,head:[-.46,0,0],spin:TAU}],
+    [9.6,{A:SECOND,out:.7,spin:TAU}],[10.3,{R:[[-.12,-.22,.20],[.4,.4,1],.5],L:SECOND,lean:.1,out:.5,spin:TAU}],[11,{R:[[-.12,-.22,.20],[.4,.4,1],.5],L:SECOND,lean:.75,out:.5,head:[.35,0,0],spin:TAU}],[11.7,{R:[[-.12,-.22,.20],[.4,.4,1],.5],L:SECOND,lean:.75,out:.5,head:[.35,0,0],spin:TAU}],[12.8,{spin:TAU}]]},
+  bow:{k:[[0,{}],[.7,{A:[[.02,-.46,.10],IN,0],lean:.55,head:[.3,0,0]}],[1.2,{A:[[.02,-.46,.10],IN,0],lean:.55,head:[.3,0,0]}],[2,{}]]},
+  wave:{walk:1,k:[[0,{}],[.45,{R:[[.16,.26,.16],FWD,.1],head:[-.04,0,.06]}],[.7,{R:[[.30,.22,.15],[-.2,.35,-1],.1],head:[-.04,0,.06]}],[.95,{R:[[.13,.27,.16],FWD,.1],head:[-.04,0,.06]}],[1.2,{R:[[.30,.22,.15],[-.2,.35,-1],.1],head:[-.04,0,.06]}],[1.45,{R:[[.15,.26,.16],FWD,.1]}],[2,{}]]},
+  nod:{walk:1,k:[[0,{}],[.22,{head:[.24,0,0]}],[.44,{head:[-.03,0,0]}],[.68,{head:[.20,0,0]}],[1.1,{}]]},
+  no:{walk:1,k:[[0,{}],[.25,{head:[.04,.34,0]}],[.6,{head:[.04,-.34,0]}],[.95,{head:[.04,.28,0]}],[1.4,{}]]},
+  laugh:{k:[[0,{}],[.35,{R:BELLY,lean:-.12,head:[-.24,0,0],mouth:.9,shake:1}],[1.2,{R:BELLY,lean:.10,head:[.06,.1,.05],mouth:.7,shake:1}],[1.9,{R:BELLY,lean:-.03,mouth:.6,shake:.6}],[2.6,{}]]},
+  shrug:{k:[[0,{}],[.4,{A:[[.15,-.24,.22],UP,.1],head:[.02,0,.17],shake:0}],[1.1,{A:[[.17,-.22,.22],UP,.1],head:[.02,.1,.17]}],[1.7,{}]]},
+  point:{k:[[0,{}],[.45,{R:[[.05,.02,.52],[.3,1,0],.3],twist:.12,head:[-.02,-.1,0]}],[1.8,{R:[[.05,.03,.52],[.3,1,0],.3],twist:.12,head:[-.02,-.1,0]}],[2.4,{}]]},
+  give:{k:[[0,{}],[.5,{R:[[-.08,-.24,.42],UP,.1],lean:.07,head:[.12,0,0]}],[1.4,{R:[[-.08,-.23,.44],UP,.1],lean:.08}],[2,{}]]},
+  take:{k:[[0,{}],[.45,{R:[[-.06,-.22,.46],UP,.1],lean:.08,head:[.1,0,0]}],[.9,{R:[[-.06,-.22,.46],UP,.1],lean:.08}],[1.5,{R:[[-.12,-.28,.21],UP,.2],L:[[-.10,-.32,.21],UP,.2],head:[.25,0,0]}],[2.1,{R:[[-.12,-.28,.21],UP,.2],L:[[-.10,-.32,.21],UP,.2],head:[.25,0,0]}],[2.7,{}]]},
+  clap:{loop:1,k:[[0,{A:[[-.11,-.10,.27],[1,.1,.1],.3]}],[.19,{A:[[.02,-.09,.27],[1,.1,.1],.3]}],[.38,{A:[[-.11,-.10,.27],[1,.1,.1],.3]}]]},
+  sit:{loop:1,k:[[0,{sit:1}],[4,{sit:1,head:[.05,.2,0]}],[8,{sit:1}]]},
+  eat:{loop:1,prop:'bowl',k:[[0,{L:BOWL,R:[[-.11,-.13,.27],[.5,.8,-.1],.5],head:[.20,0,0]}],[.5,{L:BOWL,R:[[-.12,-.14,.27],[.5,.8,-.1],.5],head:[.22,0,0]}],[1.1,{L:BOWL,R:[[-.13,.09,.23],[.7,.6,-.2],.6],head:[.10,0,0],mouth:.8}],[1.5,{L:BOWL,R:[[-.13,.06,.25],[.7,.6,-.2],.6],head:[.12,0,0]}],[2.2,{L:BOWL,R:[[-.11,-.10,.28],[.5,.8,-.1],.5],head:[.08,.12,0],mouth:.35}],[2.7,{L:BOWL,R:[[-.11,-.12,.28],[.5,.8,-.1],.5],head:[.10,.12,0]}],[3.3,{L:BOWL,R:[[-.11,-.13,.27],[.5,.8,-.1],.5],head:[.20,0,0]}]]},
+  carry:{loop:1,walk:1,prop:'box',k:[[0,{A:[[.045,-.35,.31],[1,-.35,.1],.15],lean:-.09,head:[.05,0,0]}],[1.6,{A:[[.045,-.34,.31],[1,-.35,.1],.15],lean:-.10,head:[.05,0,0]}],[3.2,{A:[[.045,-.35,.31],[1,-.35,.1],.15],lean:-.09,head:[.05,0,0]}]]},
+  reach:{k:[[0,{}],[.7,{R:[[.0,.46,.19],[.3,.1,-1],.4],toes:.9,head:[-.38,-.1,0],lean:-.03}],[1.3,{R:[[-.03,.49,.21],[.3,.1,-1],.4],toes:1,head:[-.40,-.1,0]}],[1.9,{R:[[.02,.47,.21],[.3,.1,-1],.4],toes:1,head:[-.40,-.1,0]}],[2.7,{}]]},
+  sweep:{loop:1,prop:'broom',k:[[0,BR(.10,.16)],[.65,BR(-.10,.2)],[1.35,BR(.10,.16)],[2,BR(-.08,.2)],[2.7,BR(.10,.16)]]},
+  counter:{loop:1,k:[[0,{A:WORK,lean:.14,head:[.30,0,0]}],[.7,{L:WORK,R:[[-.13,-.34,.36],DN,.4],lean:.16,head:[.32,.08,0]}],[1.5,{L:[[.03,-.37,.36],DN,.4],R:WORK,lean:.15,twist:.08,head:[.28,.15,0]}],[2.4,{L:[[-.10,-.33,.33],DN,.4],R:[[-.12,-.33,.33],DN,.4],lean:.14,head:[.34,0,0]}],[3.6,{A:WORK,lean:.12,head:[.05,-.1,0]}],[4.6,{A:WORK,lean:.14,head:[.30,0,0]}]]},
+  wipe:{loop:1,prop:'cloth',k:[[0,{R:[[.10,-.38,.34],DN,.3],lean:.18,twist:-.08,head:[.28,-.1,0]}],[.5,{R:[[-.04,-.37,.42],DN,.3],lean:.22,twist:.02,head:[.28,0,0]}],[1,{R:[[-.18,-.38,.34],DN,.3],lean:.19,twist:.12,head:[.28,.1,0]}],[1.5,{R:[[-.05,-.39,.27],DN,.3],lean:.16,head:[.28,0,0]}],[2,{R:[[.10,-.38,.34],DN,.3],lean:.18,twist:-.08,head:[.28,-.1,0]}]]},
+  hammer:{loop:1,prop:'hammer',k:[[0,{L:WORK,R:[[-.05,-.36,.33],IN,.4],lean:.16,head:[.32,0,0]}],[.45,{L:WORK,R:[[.02,.0,.27],IN,.5],lean:.12,head:[.30,0,0]}],[.62,{L:WORK,R:[[-.05,-.36,.33],IN,.4],lean:.18,head:[.33,0,0]}],[.9,{L:WORK,R:[[-.05,-.34,.33],IN,.4],lean:.17,head:[.33,0,0]}]]},
+  write:{loop:1,prop:'pad',k:[[0,{L:[[-.08,-.25,.27],UP,.1],R:[[-.15,-.15,.26],[.6,.8,-.1],.3],head:[.26,.05,0]}],[.4,{L:[[-.08,-.25,.27],UP,.1],R:[[-.13,-.155,.26],[.6,.8,-.1],.3],head:[.26,.03,0]}],[.8,{L:[[-.08,-.25,.27],UP,.1],R:[[-.16,-.16,.255],[.6,.8,-.1],.3],head:[.27,.05,0]}],[1.8,{L:[[-.08,-.25,.27],UP,.1],R:[[-.10,-.14,.27],[.6,.8,-.1],.3],head:[-.05,-.15,0]}],[2.8,{L:[[-.08,-.25,.27],UP,.1],R:[[-.15,-.15,.26],[.6,.8,-.1],.3],head:[.26,.05,0]}]]},
+  // small idles
+  hips:{k:[[0,{}],[.8,{A:HIPS,shift:.03}],[5,{A:HIPS,shift:-.02,head:[0,.25,0]}],[6,{}]]},
+  fold:{k:[[0,{}],[.9,{L:FOLD_L,R:FOLD_R,shift:-.03}],[6,{L:FOLD_L,R:FOLD_R,shift:-.02,head:[0,-.25,.03]}],[7,{}]]},
+  behind:{k:[[0,{}],[.8,{A:[[-.09,-.43,-.17],[.2,.1,-1],.6],lean:-.03}],[6,{A:[[-.09,-.43,-.17],[.2,.1,-1],.6],lean:-.03,head:[-.05,.2,0]}],[7,{}]]},
+  neck:{k:[[0,{}],[.7,{R:[[-.05,.12,-.04],[.5,.1,-1],.9],head:[.15,0,.12]}],[1.1,{R:[[-.04,.10,-.05],[.5,.1,-1],.9],head:[.17,0,.14]}],[1.6,{R:[[-.05,.13,-.04],[.5,.1,-1],.9],head:[.12,0,.10]}],[2.5,{}]]},
+  stretch:{k:[[0,{}],[1.1,{A:[[.05,.46,.02],[.3,.2,-1],.8],lean:-.12,head:[-.25,0,0],mouth:.7}],[1.9,{A:[[.08,.47,-.02],[.3,.2,-1],.8],lean:-.14,head:[-.28,0,0],mouth:.8}],[3,{}]]},
+  watch:{k:[[0,{}],[.6,{L:[[-.13,-.12,.25],[0,.8,-.6],.4],head:[.28,.18,0]}],[1.6,{L:[[-.13,-.12,.25],[0,.8,-.6],.4],head:[.28,.18,0]}],[2.3,{}]]},
+  look:{k:[[0,{}],[.8,{head:[-.05,.6,0],twist:.15,shift:.02}],[1.9,{head:[-.05,.6,0],twist:.15,shift:.02}],[2.9,{head:[-.12,-.5,0],twist:-.12,shift:-.02}],[3.9,{head:[-.12,-.5,0],twist:-.12,shift:-.02}],[4.8,{}]]},
+  shift:{k:[[0,{}],[1,{shift:.045,side:-.03,head:[0,0,.04]}],[4.5,{shift:.045,side:-.03,head:[.03,.15,.04]}],[5.5,{}]]}
+}).map(([n,c])=>[n,{...c,name:n,k:c.k.map(([t,o])=>[t,pose(o)]),len:c.k[c.k.length-1][0]}]));
+// what people do on their own while they stand: their work first, then idles
+const WORKS=[[/seller|shopkeep|pharma|herbal|pawn|tea|cook|cart|fish|dentist|nurse/i,['counter','wipe','counter']],[/metal|plumb|hardware|locksmith|electric/i,['hammer','counter','hammer']],[/teacher|account|writer|survey|agent|rent|postal|fortune|student/i,['write','watch','write']],[/seam|tailor/i,['counter','write','stretch']],[/rubbish|watchman|pigeon/i,['sweep','sweep','behind']],[/porter|carrier/i,['stretch','hips','neck']]],IDLES=['hips','fold','behind','neck','watch','look','shift','shift','look'];
+// things to hold: made once, lit like the person who holds them
+const PVS=`uniform vec3 uLp[4],uLc[4],uAmb;uniform float uFogN,uFogF;varying vec3 vC;varying float vF;attribute vec3 color;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal),L=uAmb*(.8+.35*n.y);for(int i=0;i<4;i++){vec3 d=uLp[i]-w.xyz;float l=length(d)+1e-4,k=max(0.,1.-l*l/36.);L+=uLc[i]*k*k*(.22+.95*max(dot(n,d/l),0.));}vC=color*L;vec4 mv=viewMatrix*w;vF=clamp((length(mv.xyz)-uFogN)/(uFogF-uFogN),0.,1.);vF=1.-(1.-vF)*(1.-vF);gl_Position=projectionMatrix*mv;}`,PFS='uniform vec3 uFog;varying vec3 vC;varying float vF;void main(){gl_FragColor=vec4(mix(vC,uFog,vF),1.);}';
+const PG={},propGeo=n=>PG[n]??=(()=>{const P=[],N=[],C=[],add=(g,c,m)=>{g=g.toNonIndexed();if(m)g.applyMatrix4(m);P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);const h=hex(c);for(let i=0;i<g.attributes.position.count;i++)C.push(h.x,h.y,h.z)},at=(x,y,z)=>new T.Matrix4().makeTranslation(x,y,z);
+  if(n=='broom'){add(new T.CylinderGeometry(.012,.012,1.2,5),'#8a6238',at(0,-.38,0));add(new T.CylinderGeometry(.03,.10,.26,6),'#b8934e',at(0,-1.06,0))}
+  if(n=='bowl'){add(new T.CylinderGeometry(.068,.036,.052,9),'#cfd6cb');add(new T.CylinderGeometry(.060,.060,.004,9),'#efe6cf',at(0,.026,0));}
+  if(n=='sticks')for(const x of[-.007,.007])add(new T.CylinderGeometry(.002,.004,.22,4),'#5a3a22',at(x,-.07,0));
+  if(n=='pad'){add(new T.BoxGeometry(.13,.014,.18),'#7d3a30');add(new T.BoxGeometry(.118,.006,.168),'#efe6cf',at(0,.009,0))}
+  if(n=='hammer'){add(new T.BoxGeometry(.022,.026,.26),'#8a6238',at(0,0,.07));add(new T.BoxGeometry(.036,.10,.040),'#565c60',at(0,-.01,.19))}
+  if(n=='cloth')add(new T.BoxGeometry(.17,.018,.14),'#8fa7a0');
+  if(n=='box'){add(new T.BoxGeometry(.40,.30,.30),'#a5814f');add(new T.BoxGeometry(.05,.304,.304),'#6e5230')}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g})();
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1),q1=new T.Quaternion(),v1=new T.Vector3(),m1=new T.Matrix4(),m2=new T.Matrix4(),[q2,qa,qb,qc]=Array.from({length:4},()=>new T.Quaternion()),[tg,v2,v3,v4,v5,v6,v7,v8,v9,v10,u1,u2,u3]=Array.from({length:13},()=>new T.Vector3());
 // rest arms lie along +-X with the back of the hand up
 const aim=(q,d,up,sg)=>{u1.copy(d).multiplyScalar(sg);u2.copy(up).addScaledVector(u1,-up.dot(u1)).normalize();u3.crossVectors(u1,u2);return q.setFromRotationMatrix(m2.makeBasis(u1,u2,u3))};
@@ -119,37 +176,66 @@ class Person{
     let bl=0;if(f.b>=0){f.b+=dt;const q=f.b;bl=q<.07?q/.07:q<.11?1:max(0,1-(q-.11)/.13);if(q>.24){f.b=-1;f.next=f.twice?.09:1.4+Math.random()*4.2}}
     if((f.gt-=dt)<0){f.gt=.7+Math.random()*2.6;const c=S.talk>.3?.5:1;f.gx=(Math.random()*2-1)*2.4*c;f.gy=(Math.random()*2-1)*.8*c}const g=this.u.uGaze.value,e=min(1,dt*26);g.x+=(f.gx-g.x)*e;g.y+=(f.gy-g.y)*e;
     // syllables come in short phrases with pauses
-    const talk=S.talk||0,syl=abs(sin(t*9.1)+.55*sin(t*14.7+1)+.3*sin(t*5.3))*.62,phr=ss(-.55,-.2,sin(t*1.9)+.5*sin(t*.83)),want=talk>.02?talk*min(1,syl)*phr:0;f.mouth+=(want-f.mouth)*min(1,dt*22);
+    const talk=S.talk||0,syl=abs(sin(t*9.1)+.55*sin(t*14.7+1)+.3*sin(t*5.3))*.62,phr=ss(-.55,-.2,sin(t*1.9)+.5*sin(t*.83)),want=max(talk>.02?talk*min(1,syl)*phr:0,this.a?this.a.v[33]*(.55+.45*abs(sin(t*8))):0);f.mouth+=(want-f.mouth)*min(1,dt*22);
     M.set(max(bl,.06+.05*sin(t*.3)),f.mouth,.0042*(1+min(1.4,v*.35))*sin(S.t*1.7+.3),.004*min(1,v)*sin(S.t*7));
     const c=2*PI*S.ph,mv=ss(0,.6,v),L=f.lag,V=f.lv,tz=-min(.075,v*.030)+.014*mv*cos(2*c),tx=.024*mv*sin(c+.9)-clamp(S.turn,-1,1)*.03,ty=.008*mv*cos(2*c-.8);if(dt>0){const h=min(dt,.04);V.x+=((tx-L.x)*120-V.x*13)*h;V.y+=((ty-L.y)*140-V.y*14)*h;V.z+=((tz-L.z)*110-V.z*12)*h;L.addScaledVector(V,h)}this.u.uLag.value.copy(L)}
   foot(p,A,duty,lift,run){p-=floor(p);if(p<duty){const t=p/duty;return{z:lerp(A,-A,t),y:0,pitch:-.34*(1-ss(0,.18,t))*(1-run)+(.62+.2*run)*ss(.58,1,t)}}
     const t=(p-duty)/(1-duty),e=t*t*(3-2*t);return{z:lerp(-A,A,e),y:lift*sin(PI*Math.pow(t,.8)),pitch:lerp(.62+.35*run,-.34*(1-run),ss(0,.85,t))}}
-  // start a clip by name; play(null) ends it. Walking also ends it
-  play(name,loop=true){this.c=CLIPS[name]?{n:CLIPS[name],i:0,t:0,loop}:null;if(!this.cv&&this.c)this.cv={w:0,rel:0,spd:0,ang:0,a:ARMS.first.map(v=>new T.Vector3(...v))}}
-  dance(dt){const v=this.cv;if(!v)return;let c=this.c;if(c&&this.S.spd>.15)c=this.c=null;const s=c&&c.n[c.i];if(s&&(c.t+=dt)>s[3]){c.t=0;if(++c.i>=c.n.length){c.i=0;if(!c.loop)this.c=null}}const e=k=>1-Math.exp(-dt*k);v.w+=((s?1:0)-v.w)*e(3);v.rel+=((s?s[1]:0)-v.rel)*e(3);v.spd+=((s?s[2]:0)*1.25-v.spd)*e(2);v.ang+=v.spd*dt;if(!s||!s[2]){const g=Math.round(v.ang/(2*PI)+.12)*2*PI;v.ang+=(g-v.ang)*e(1.6)}if(s)ARMS[s[0]].forEach((a,i)=>v.a[i].lerp(v1.set(...a),e(2.4)));if(!s&&v.w<.004)this.cv=null}
-  update(dt){const{B,S,rest,look:l}=this;S.t+=dt;const hs=l.height,v=S.spd/hs;this.live(dt,v);this.dance(dt);const cv=this.cv,cw=cv?ss(0,1,cv.w):0,rel=cv?cv.rel*cw:0;B.hips.position.copy(rest.hips);
+  // start a clip by name; play(null) ends it. Returns its length in seconds, or 0. Walking ends it too, unless the clip allows that. Set hold=true before a solo to keep its balance until hold=false
+  play(name,loop){const c=CLIPS[name];if(!c){if(this.c)this.end();return 0}this.start(c,loop??!!c.loop);return c.len}
+  start(c,loop,auto){const a=this.a??={v:new Float32Array(NC),f:new Float32Array(NC),b:1};a.f.set(a.v);a.f[CH.spin]=((a.f[CH.spin]+PI)%TAU+TAU)%TAU-PI;a.b=0;a.d=c.k[0][1][6]||c.k[0][1][14]?.75:.35;this.c={c,t:0,loop,auto}}
+  end(){const a=this.a;if(a){a.f.set(a.v);a.f[CH.spin]=((a.f[CH.spin]+PI)%TAU+TAU)%TAU-PI;a.b=0;a.d=.5}this.c=null}
+  // moves the clip on and leaves the mixed pose in this.a.v; null when there is nothing to add
+  act(dt,v){const S=this.S;let c=this.c;
+    if(c&&((v>.15&&!c.c.walk)||(c.auto&&(S.talk>.15||S.climb||S.sit>.1)))){this.end();c=null}
+    // left alone and standing still, people find something to do
+    if(!c&&this.auto!==false){if(v>.05||S.talk>.05||S.sit>.05||S.climb||S.tp)this.rest_=1.5+Math.random()*4;else if((this.rest_=(this.rest_??Math.random()*6)-dt)<0){const w=this.job&&(this.work_??=(WORKS.find(q=>q[0].test(this.job))||[0,0])[1]),n=w&&Math.random()<.62?w:IDLES,k=CLIPS[n[floor(Math.random()*n.length)]];this.start(k,false,true);if(k.loop)this.c.n=2+floor(Math.random()*4);c=this.c;this.rest_=2+Math.random()*7}}
+    const a=this.a;if(!a)return null;const o=a.v;
+    if(c){if(!(this.hold&&c.c.hold&&c.t+dt>=c.c.hold))c.t+=dt;else c.t=max(c.t,min(c.c.hold,c.t+dt));if(c.t>=c.c.len){if(c.loop||--c.n>0)c.t%=c.c.len;else{this.end();c=null}}}
+    if(c){const k=c.c.k;let i=1;while(i<k.length-1&&k[i][0]<c.t)i++;const p=k[i-1],q=k[i],t=ss(0,1,(c.t-p[0])/(q[0]-p[0]));for(let j=0;j<NC;j++)o[j]=p[1][j]+(q[1][j]-p[1][j])*(j==CH.spin?(c.t-p[0])/(q[0]-p[0]):t);
+      // an arm that is only coming or going keeps the target of the other key
+      for(const w of[6,14]){const A=p[1][w],Z_=q[1][w];if(A!=Z_)for(let j=w-6;j<w;j++)o[j]=(A?p:q)[1][j]}if(p[1][30]!=q[1][30])for(let j=27;j<30;j++)o[j]=(p[1][30]?p:q)[1][j]}else o.fill(0);
+    if(a.b<1){a.b=min(1,a.b+dt/a.d);const b=ss(0,1,a.b);for(let j=0;j<NC;j++)o[j]=a.f[j]+(o[j]-a.f[j])*b;for(const w of[6,14,30])if(!c||!c.c.k.some(k=>k[1][w]))for(let j=w==30?27:w-6;j<(w==30?30:w);j++)o[j]=a.f[j];if(a.b>=1&&!c){this.a=null;if(this.pm)this.pm.visible=false;return null}}
+    return o}
+  update(dt){const{B,S,rest,look:l}=this;S.t+=dt;const hs=l.height,v=S.spd/hs;this.live(dt,v);const ac=S.tp?null:this.act(dt,v),low=ac?1-ss(0,.4,v):0,rel=ac?ac[26]*low:0,tn=ac?ac[25]*low:0,fr=ac?ac[30]*low:0;B.hips.position.copy(rest.hips);
     if(S.tp){for(const k in B)B[k].quaternion.identity();return this.place()}
     const mv=ss(0,.5,v),run=ss(1.8,3.3,v),duty=lerp(.61,.38,run),per=lerp(lerp(1.2,.98,ss(.3,1.4,v)),.64,run)*(1-.28*abs(S.climb||0));if(v>.02)S.ph=(S.ph+dt/per)%1;
-    const sit=S.sit||0,talk=S.talk||0,cl=clamp(S.climb||0,-1,1)*(1-sit),cu=max(0,cl),cd=max(0,-cl);
+    const sit=max(S.sit||0,ac?ac[24]*low:0),talk=S.talk||0,cl=clamp(S.climb||0,-1,1)*(1-sit),cu=max(0,cl),cd=max(0,-cl);
     const A=v*duty*per/2,c=2*PI*S.ph,br=sin(S.t*1.7),fem=l.sex,hv=l.build/3;
     B.hips.position.y+=mv*lerp(-.024-.014*cos(2*c-.5),-.055-.035*cos(2*c-1),run)-(1-mv)*(.008+.002*br);B.hips.position.x+=mv*(1-run*.5)*(.016+.008*hv)*sin(c+.5)+(1-mv)*.014*sin(S.t*.5);
-    if(cw)B.hips.position.y+=.012*cw+.074*rel;if(cl)B.hips.position.y-=(.02*cu+.045*cd)*mv;if(sit)B.hips.position.lerp(v1.set(rest.hips.x,.44/hs+.082+.02*hv+(rest.hips.y-rest.thighL.y),rest.hips.z-.02),sit);
+    if(ac){B.hips.position.y+=.012*tn+.074*rel-ac[22]*low;B.hips.position.x+=ac[23]*low}if(cl)B.hips.position.y-=(.02*cu+.045*cd)*mv;if(sit)B.hips.position.lerp(v1.set(rest.hips.x,.44/hs+.082+.02*hv+(rest.hips.y-rest.thighL.y),rest.hips.z-.02),sit);
     const lean=(.035+.15*run)*mv+.17*cu-.03*cd,hy=-.12*mv*cos(c),hr=(.024+.042*fem)*mv*sin(c+.4)+(1-mv)*.02*sin(S.t*.5);
     B.hips.rotation.set(lean*.35,hy,hr);B.spine.rotation.set(lean*.35,-hy*.8,-hr*.9-S.turn*.05);B.chest.rotation.set(lean*.3+.012*br,-hy*(1.35-.35*fem),-hr*.4+(1-fem)*.018*mv*sin(c+.4));B.neck.rotation.set(-lean*.4,hy*.5+S.look*.35,0);
     B.head.rotation.set(-lean*.5+.02*br+mv*.015*cos(2*c),hy*.4+S.turn*.3+S.look*.55+(1-mv)*(1-abs(S.look))*.22*sin(S.t*.37)*ss(.2,.8,sin(S.t*.21)),0);
     if(talk){const n=sin(S.t*2.3)*sin(S.t*.9+1);B.head.rotation.x+=talk*(.035+.075*n*max(0,sin(S.t*3.7)));B.head.rotation.z+=talk*.05*sin(S.t*1.3);B.chest.rotation.y+=talk*.05*sin(S.t*1.1)}
     if(cl){B.head.rotation.x+=.20*cd-.10*cu}if(sit){B.spine.rotation.x+=.05*sit;B.hips.rotation.x-=.06*sit}
+    if(ac){const q=ac[34]*.022*sin(S.t*23);B.hips.rotation.x+=ac[16]*.42*low;B.spine.rotation.x+=ac[16]*(.32+.42*(1-low))+q;B.chest.rotation.x+=ac[16]*.26;B.spine.rotation.y+=ac[17]*.45;B.chest.rotation.y+=ac[17]*.55;B.spine.rotation.z+=ac[18];B.neck.rotation.x+=ac[19]*.35;B.head.rotation.x+=ac[19]*.65+q;B.head.rotation.y=B.head.rotation.y*(1-min(1,abs(ac[20])*3+tn))+ac[20];B.head.rotation.z+=ac[21]}
     B.hips.updateMatrix();const inv=m1.copy(B.hips.matrix).invert();
-    for(const[s,sg,o]of[['L',1,0],['R',-1,.5]]){const f=this.foot(S.ph+o,A,duty,lerp(.075,.2,run)*mv+(.11*cu*(l.legs==2?.35:1)+.035*cd)*mv,run),rf=rest['foot'+s],rt=rest['thigh'+s],rs=rest['shin'+s],pt=f.pitch*mv*(1-.65*abs(cl))*(1-sit)+.62*rel,pz=pt>0?.135:-.045,lx=sg*(lerp(1,.74,cw)+.42*rel)*(lerp(.118-.036*fem,.070-.022*fem,mv)+hv*.015+(l.legs==2?-.035:.03)*sit),bz=lerp(rf.z+f.z*mv+(1-mv)*sg*.03+.01,rest.thighL.z+.36+sg*.02,sit),h=rf.y-.02,sy=.62*cl*f.z*mv;
-      const an=new T.Vector3(lx,.02+f.y*(1-sit)+sy+h*cos(pt)+pz*sin(pt),bz+pz+h*sin(pt)-pz*cos(pt)).applyMatrix4(inv),d=an.sub(B['thigh'+s].position),a=v1.copy(rs).sub(rt),ay=a.y,az=a.z,ax=a.x,b=v1.copy(rf).sub(rs),l1=hypot(ay,az),l2=hypot(b.y,b.z),ox=ax+b.x,by=b.y,bz2=b.z;
+    for(const[s,sg,o]of[['L',1,0],['R',-1,.5]]){const f=this.foot(S.ph+o,A,duty,lerp(.075,.2,run)*mv+(.11*cu*(l.legs==2?.35:1)+.035*cd)*mv,run),rf=rest['foot'+s],rt=rest['thigh'+s],rs=rest['shin'+s],pt=f.pitch*mv*(1-.65*abs(cl))*(1-sit)+.62*rel*(1-(sg<0?fr:0)),pz=pt>0?.135:-.045,lx=sg*(lerp(1,.74,tn)+.42*rel*tn)*(1-.35*fr)*(lerp(.118-.036*fem,.070-.022*fem,mv)+hv*.015+(l.legs==2?-.035:.03)*sit),bz=lerp(rf.z+f.z*mv+(1-mv)*sg*.03+.01,rest.thighL.z+.36+sg*.02,sit),h=rf.y-.02,sy=.62*cl*f.z*mv;
+      const fre=sg<0?fr:0,an=v2.set(lx,.02+f.y*(1-sit)+sy+h*cos(pt)+pz*sin(pt),bz+pz+h*sin(pt)-pz*cos(pt));if(fre)an.lerp(v3.set(ac[27]+rt.x,ac[28],ac[29]),fre);an.applyMatrix4(inv);const d=an.sub(B['thigh'+s].position),a=v1.copy(rs).sub(rt),ay=a.y,az=a.z,ax=a.x,b=v1.copy(rf).sub(rs),l1=hypot(ay,az),l2=hypot(b.y,b.z),ox=ax+b.x,by=b.y,bz2=b.z;
       const roll=atan2(d.x-ox,-d.y),yy=-hypot(d.y,d.x-ox),L=min(hypot(yy,d.z),(l1+l2)*.9985),dir=atan2(d.z,-yy),a1=acos(clamp((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1)),k=acos(clamp((l1*l1+l2*l2-L*L)/(2*l1*l2),-1,1)),th=atan2(az,-ay)-(dir+a1),sh=atan2(bz2,-by)-(dir+a1-(PI-k));
-      B['thigh'+s].quaternion.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,th));if(cw)B['thigh'+s].quaternion.multiply(q1.setFromAxisAngle(Y,sg*(.72-.30*rel)*cw));B['shin'+s].quaternion.setFromAxisAngle(X,sh-th);B['foot'+s].quaternion.setFromAxisAngle(X,pt-sh-B.hips.rotation.x);
+      B['thigh'+s].quaternion.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,th));if(tn)B['thigh'+s].quaternion.premultiply(q1.setFromAxisAngle(v3.copy(d).normalize(),-sg*(.86-.30*rel)*tn*(1-fre)));B['shin'+s].quaternion.setFromAxisAngle(X,sh-th);B['foot'+s].quaternion.setFromAxisAngle(X,lerp(pt,fre?ac[31]:0,fre)-sh-B.hips.rotation.x);
       const sw=cos(c+o*2*PI),am=lerp(.40,.85,run)*mv*ss(0,1.2,v),dn=1.375+.045*fem-.12*hv-.08*run-(l.outer?.07:0)+.012*br;
-      B['arm'+s].quaternion.setFromAxisAngle(X,sw*am+.04+.1*run).multiply(q1.setFromAxisAngle(Z,-sg*dn));B['fore'+s].quaternion.setFromAxisAngle(Y,-sg*(.2+mv*.12+run*1.1-sw*.16*mv)).multiply(q1.setFromAxisAngle(Z,sg*.05));B['hand'+s].quaternion.setFromAxisAngle(Z,-sg*.08).multiply(q1.setFromAxisAngle(X,-.1));if(sit||talk)this.reach(s,sg,sit,talk,hv);if(cw)this.port(s,sg,cw,cv.a)}
-    if(cw){B.head.rotation.x-=.10*cw+.10*rel;B.head.rotation.y*=1-cw}
+      B['arm'+s].quaternion.setFromAxisAngle(X,sw*am+.04+.1*run).multiply(q1.setFromAxisAngle(Z,-sg*dn));B['fore'+s].quaternion.setFromAxisAngle(Y,-sg*(.2+mv*.12+run*1.1-sw*.16*mv)).multiply(q1.setFromAxisAngle(Z,sg*.05));B['hand'+s].quaternion.setFromAxisAngle(Z,-sg*.08).multiply(q1.setFromAxisAngle(X,-.1));if(sit||talk)this.reach(s,sg,sit,talk,hv);if(ac&&ac[sg>0?6:14]>.001)this.put(s,sg,ac)}
+    this.gear(ac);
     this.place()}
-  // carry of the arms in a dance clip
-  port(s,sg,w,a){const{B}=this,f=(o,i)=>o.set(a[i].x*sg,a[i].y,a[i].z).normalize();qa.copy(B.hips.quaternion).multiply(B.spine.quaternion).multiply(B.chest.quaternion).invert();aim(qb,f(v7,0),f(v9,2),sg);aim(qc,f(v8,1),f(v10,3),sg);q2.copy(qa).multiply(qb);B['arm'+s].quaternion.slerp(q2,w);q2.copy(qb).invert().multiply(qc);B['fore'+s].quaternion.slerp(q2,w);B['hand'+s].quaternion.slerp(q2.setFromAxisAngle(Z,sg*.16),w)}
+  // where the shoulder is now, in the space of the feet; qa gets the turn of the chest
+  shoulder(s,o){const{B,rest}=this;qa.copy(B.hips.quaternion).multiply(B.spine.quaternion).multiply(B.chest.quaternion);return o.copy(rest['arm'+s]).sub(rest.chest).applyQuaternion(qa).add(v3.copy(rest.chest).sub(rest.spine).applyQuaternion(q1.copy(B.hips.quaternion).multiply(B.spine.quaternion))).add(v1.copy(rest.spine).sub(rest.hips).applyQuaternion(B.hips.quaternion)).add(B.hips.position)}
+  // a hand to its place in a clip. The elbow hangs, or lifts outwards when the pose says so
+  put(s,sg,o){const{B,rest}=this,i=sg>0?0:8,k=o[i+6],w=ss(0,.35,k),up=o[i+7]*k,sh=this.shoulder(s,v2),a=rest['fore'+s].distanceTo(rest['arm'+s]),b=rest['hand'+s].distanceTo(rest['fore'+s])+.02,bulk=(this.look.build==2?.012:this.look.build==3?.02:0)+.03*(this.look.muscle||0);
+    const d=v5.set(sg*o[i],o[i+1],o[i+2]+bulk*(o[i+2]>.1?1:0)).applyQuaternion(qa),bk=this._k??=new T.Vector3();
+    // the hand travels from where the arm hangs to its mark, so the arm never swings through the body
+    if(k<.999){qb.copy(qa).multiply(B['arm'+s].quaternion);qc.copy(qb).multiply(B['fore'+s].quaternion);v6.set(sg*a,0,0).applyQuaternion(qb).add(v7.set(sg*b,0,0).applyQuaternion(qc));d.lerp(v6,1-k);bk.set(0,1,0).applyQuaternion(qc)}
+    const L=clamp(d.length(),.16,(a+b)*.992);d.normalize();const ca=clamp((a*a+L*L-b*b)/(2*a*L),-1,1),pole=v6.set(sg*lerp(.45,1,up),lerp(-1,.05,up),lerp(-.35,-.25,up)).applyQuaternion(qa);pole.addScaledVector(d,-pole.dot(d)).normalize();
+    const e=v7.copy(d).multiplyScalar(a*ca).addScaledVector(pole,a*Math.sqrt(1-ca*ca)),f=v8.copy(d).multiplyScalar(L).sub(e).normalize();(this.hp??={L:new T.Vector3(),R:new T.Vector3()})[s].copy(sh).addScaledVector(d,L).addScaledVector(f,.07);e.normalize();
+    // qb: upper arm, turned so that the elbow bends as a hinge; qc: forearm, turned so that the back of the hand faces as asked; a little of that turn is left to the wrist
+    v10.set(sg*.8,.5,-.3).applyQuaternion(qa).multiplyScalar(.12).addScaledVector(v3.crossVectors(e,f),-sg);aim(qb,e,v10,sg);v9.set(sg*o[i+3],o[i+4],o[i+5]).normalize().applyQuaternion(qa);if(k<.999)v9.lerp(bk,1-k);aim(qc,f,v9,sg);q2.copy(qa).invert().multiply(qb);B['arm'+s].quaternion.slerp(q2,w);q2.copy(qb).invert().multiply(qc);B['fore'+s].quaternion.slerp(q2,w);B['hand'+s].quaternion.slerp(q2.setFromAxisAngle(Z,sg*.10),w)}
+  // the thing in the hands follows them
+  gear(o){const n=this.c?.c.prop,m=this.pm;if(!o||!n&&!m?.visible)return;if(n&&(!m||m.name!=n)){if(m)this.root.remove(m);this.pmat??=new T.ShaderMaterial({vertexShader:PVS,fragmentShader:PFS,uniforms:this.u,side:T.DoubleSide});const q=this.pm=new T.Mesh(propGeo(n),this.pmat);q.name=n;q.frustumCulled=false;if(n=='bowl'){const k=new T.Mesh(propGeo('sticks'),this.pmat);k.frustumCulled=false;q.add(k)}this.root.add(q)}
+    const q=this.pm,h=this.hp,a=q.name=='hammer'||q.name=='cloth'?o[14]:min(o[6],o[14]);q.visible=!!n&&a>.55&&!!h;if(!q.visible)return;if(q.name=='box'){q.position.copy(h.L).lerp(h.R,.5);q.position.y+=.02;q.quaternion.copy(qa).slerp(q2.identity(),.6)}else if(q.name=='bowl'){q.position.copy(h.L);q.position.y+=.045;q.quaternion.identity();const k=q.children[0],u=ss(.1,.28,h.R.y-h.L.y);k.position.copy(h.R).sub(q.position);k.quaternion.setFromUnitVectors(Y,v1.set(-.62,.66-.45*u,.1+.55*u).normalize())}
+    else if(q.name=='pad'){q.position.copy(h.L);q.position.y+=.035;q.quaternion.setFromAxisAngle(X,.35)}else if(q.name=='cloth'){q.position.copy(h.R);q.position.y-=.03;q.quaternion.copy(qa).slerp(q2.identity(),.7)}
+    else if(q.name=='hammer'){q.position.copy(h.R);q.quaternion.setFromAxisAngle(X,.25-clamp((h.R.y-h.L.y)*3.6,-.1,1.25))}
+    else{const d=v1.copy(h.R).sub(h.L).normalize();q.position.copy(h.R);q.quaternion.setFromUnitVectors(Y,d);q.scale.y=clamp(h.R.y/max(.3,d.y)/1.19,.7,1.3)}}
   // hands on the lap, or up and moving while speaking
   reach(s,sg,sit,talk,hv){const{B,S,rest}=this,up=sg>0?.5+.5*sin(S.t*.83):.5+.5*sin(S.t*.61+2.2),g=talk*ss(.25,.7,up),k=max(sit,g);if(k<.001)return;
     qa.copy(B.hips.quaternion).multiply(B.spine.quaternion).multiply(B.chest.quaternion);const sh=v2.copy(rest['arm'+s]).sub(rest.chest).applyQuaternion(qa),ch=v3.copy(rest.chest).sub(rest.spine).applyQuaternion(q1.copy(B.hips.quaternion).multiply(B.spine.quaternion)).add(v1.copy(rest.spine).sub(rest.hips).applyQuaternion(B.hips.quaternion)).add(B.hips.position);sh.add(ch);
@@ -159,6 +245,6 @@ class Person{
     // palms face down on the lap and inward in the air
     const pal=v9.set(sg*(.25+.7*g),lerp(1,.45,g),.15*g);aim(qb,e,v10.set(sg*.8,.5,-.3),sg);aim(qc,f,pal,sg);const ia=qa.invert();q2.copy(ia).multiply(qb);B['arm'+s].quaternion.slerp(q2,k);q2.copy(qb).invert().multiply(qc);B['fore'+s].quaternion.slerp(q2,k);
     B['hand'+s].quaternion.slerp(q2.setFromAxisAngle(Z,sg*(-.10*(1-g)+g*(.12+.18*sin(t*2.9+.6)))),k)}
-  place(){this.root.position.set(this.S.x,this.S.y||0,this.S.z);this.root.rotation.y=this.S.yaw+(this.cv?this.cv.ang:0)}
-  dispose(){this.g.dispose();this.mat.dispose()}
+  place(){this.root.position.set(this.S.x,this.S.y||0,this.S.z);this.root.rotation.y=this.S.yaw+(this.a?this.a.v[CH.spin]:0)}
+  dispose(){this.g.dispose();this.mat.dispose();this.pmat?.dispose()}
 }

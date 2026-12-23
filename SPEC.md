@@ -80,3 +80,13 @@ Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design:
 **Bucket:** `story.bucket={item,like,vendors:{npc:{under,caught,clean}},neighbours}`. Flag `bucket_<npc>` = money owed (0 = settled), `bucketcaught_<npc>` = day.
 **Shifts and meals:** two paid shifts a day, a third after a meal (flags shiftday, shifts, fed). Being poor never costs anything else.
 **Test:** `node tests/story_check.mjs [size]` plays every story to every ending, also with every check failed and no money at all.
+
+**Last days.** Both stories define a quest `farewell` (stage 10, never done; `rpg.farewell()` starts it). `g.stage('farewell')===10` means that the notice is up.
+- `farewell.visit` = g => npc ids still worth a goodbye, warmest first; empty when all are seen. The quest's `where` and `aim` already use it.
+- Every named person has a topic `goodbye` and sets `bye_<npc>`.
+- Residents: `small.leavingHello` (first words) and `small.leaving` (talk), to use while the notice is up. Some rumours only pass then.
+**Nights and clocks.** Life one: `pumpday` (six days, then `pumpstop`), `meetday`, `danceday`, `postday`, `ordday`. Life two: `ad_due` (five days, then `ad_late`), `ad_decday`, `ad_fongday`. Running out costs a story, never the ending. New stages: ballet 25, letters 35, ad_address 60. Quest `stages` may be functions, so the days left show in the journal.
+**Aims.** A quest may carry `aim:{stage: npc | [npc] | g=>[npc]}`.
+**Scenes.** A node may carry `stage:{fx?,actor?,clip?,shot?,secs?,cap?,once?}` (shape: site/stage.js). The text always stands alone. Used: jet (mok/dance), plate (yip/garlic), kite (kayan/kiteback), tap (ng/e100, ng/e110). Asked for, not built yet: meeting (ng/floor), letter (cheung/real), son (cheung/real4), bell (kayan/ring), dark (kayan/e110 in life two).
+**Buckets.** `facts.wore` lists who wore one, taken from `bucketday_<npc>`.
+`g.hour` is optional everywhere.

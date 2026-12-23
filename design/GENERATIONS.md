@@ -109,3 +109,13 @@ S.world = {seed, fates:{lau:'handed'}, priceUp:1, water:'mains'};
 6. One second story: **An Address**.
 
 **Test:** does the player say the parent's name aloud in the first five minutes? If not, fix the table scene before adding anything.
+
+
+## Proposal: the third life, "Nine Seconds" (story agent)
+The playtester loved objects and sentences that come back, so the third story is made of them.
+
+**Shared thing:** quiet. The jets will stop, because the airport is moving. For three lives, nine seconds were the only thing that everybody did together.
+**Old promise:** "You take the thing as far as the corner, and you turn." Every page of the water book ends with an empty line, and now the book is full.
+**What happens:** the houses are listed as a heritage site. An honest curator wants each heirloom, its owner and its sentence, behind glass. The heir must carry the kettle, the bell, the ruler and the bucket back to the families they came from, and hear each story told differently.
+**Three answers:** put it all behind glass, so that it lasts; give it all back, so that it is used and lost; or keep a lending room, where everything goes out and must come home.
+**Last scene:** the last jet. Everybody stops. Then nobody starts again until somebody rings the bell.

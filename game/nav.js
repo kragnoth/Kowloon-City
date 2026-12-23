@@ -18,14 +18,14 @@ const LEND=['yip','lo','bing','ming','boyi','tsang'];
 export const AIM={
   water:{10:'kwok',20:'@tank',30:'mak',40:'leung',50:'szeto',60:'@pump',
     70:hall,80:hall},
-  kite:{10:['@kite','mak','kayan'],20:'kayan'},
+  kite:{10:g=>g.flag('pole')?'@kite':['@kite','mak','kayan'],20:'kayan'},
   nine:{10:(g,heard)=>heard('cheung','pigeon')?'yip':'cheung',20:g=>g.flag('yipkeep')?'mak':'yip',30:'mak'},
   cert:{10:'siulan',20:g=>open('fung',g.flag('sawcert')&&!g.flag('certletter')&&'szeto')},
   letters:{10:'cheung',20:'szeto',30:g=>g.flag('foundson')?'szeto':['bing','cheung']},
   fund:{10:'lo',20:()=>['lau','leung'],30:g=>open(!g.flag('c_lau')&&'lau',!g.flag('c_leung')&&'leung')},
   lights:{10:'@fusebox',20:g=>g.has('fusewire')?['@fusebox','tsang']:['tsang','wan']},
   // the second story
-  ad_address:{10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)))},
+  ad_address:{10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)&&g.flag('t_ad_'+v)!==g.day))},
   ad_parcel:{10:['yip','bing','cheung'],20:'kayan'},
   ad_rail:{10:['ming','boyi'],20:'mok'}};
 

@@ -209,7 +209,7 @@ const TRYANY={npc:['They look at {i}, and turn it over, and give it back. "Very 
 
 const hash=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h},arr=x=>x==null?[]:Array.isArray(x)?x:[x],own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
-export function createInteract({root,rpg,story,bag,say,speak,takeable,walkTo,act,wear,seen:sight}){
+export function createInteract({root,rpg,story,bag,say,speak,takeable,walkTo,act,wear,seen:sight,people}){
   const g=rpg.g,I=id=>own(story.items,id),reach={npc:3.2,object:2.6};
   /* ---------- the narrator's strip ---------- */
   const strip=el('div',{cls:'ix-say',hidden:true}),live=el('p',{role:'status','aria-live':'polite'}),x=el('button',{type:'button','aria-label':'Dismiss',text:'×',on:()=>hush()});const ask=el('div',{cls:'pick',hidden:true});strip.append(live,ask,x);root.append(strip);let choice=null,st=0,left=0,since=0;
@@ -266,8 +266,11 @@ export function createInteract({root,rpg,story,bag,say,speak,takeable,walkTo,act
     g.setFlag('bucketcaught_'+b.who,g.day);like(b,-10);const line=cap(says('caught',b.h,w).replace('{w}',w));
     question(line,[{text:`Pay $${cost}`,off:g.money<cost,run(){if(g.pay(cost)===false)return tell(says('chores',b.h));like(b,2);tell(says('paid',b.h))}},{text:'Do a chore',run(){like(b,4);tell(says('chores',b.h))}}]);return line}
   function like(b,d){if(b.sid!=null){const l=g.like(b.sid);if(d<0)d=-Math.min(-d,Math.max(0,l-35));if(d)g.addLike(b.sid,d)}else{const r=rpg.state?.res;if(r){const l=typeof r[b.who]=='number'?r[b.who]:50;r[b.who]=Math.min(100,d<0?Math.max(Math.min(l,35),l+d):l+d)}}g.setFlag('bucketliked',g.day)}
+  // a bucket is for a person: if the pointer is on the goods, find the nearest vendor in view
+  function snap(h,verb,id){if(h.kind=='npc')return h;if(verb=='take'&&B&&!canTake(h))return{...B.h,reach:1,dist:1};if(verb!='item'||id!='bucket')return h;let l=[];try{l=people?.()||[]}catch(e){console.error(e)}
+    return l.filter(p=>vendor(p)&&p.reach<6).sort((a,b)=>a.reach-b.reach)[0]||h}
   function putOn(h){const sid=own(story.npcs,nid(h))?nid(h):null,who=nid(h)??nname(h);if(B)return{line:tell(same(h)?says('muffled',h):'You have one bucket, and it is working.')};
-    if(g.flag('bucketday_'+who)===g.day||g.flag('bucket_'+who)>0)return{line:tell(says('twice',h))};const secs=20;B={h,sid,who,took:[],end:performance.now()+secs*1000};g.setFlag('bucketday_'+who,g.day);g.setFlag('bucketcount',(+g.flag('bucketcount')||0)+1);
+    if(g.flag('bucketday_'+who)===g.day||g.flag('bucket_'+who)>0)return{line:tell(says('twice',h))};const secs=20;B={h,sid,who,took:[],end:performance.now()+secs*1000};g.setFlag('bucketday_'+who,g.day);g.setFlag('bucket_who',sid??'');g.setFlag('bucket_whoname',nname(h));g.setFlag('bucketcount',(+g.flag('bucketcount')||0)+1);
     try{wear?.(h.n,'bucket',secs)}catch(e){console.error(e)}const w=witness();if(w)return{line:caught(w),caught:true};
     chip.hidden=false;chip.children[1].textContent='Take something. Quickly.';const tick=()=>{if(!B)return;const left=B.end-performance.now();chip.lastChild.style.setProperty('--f',Math.max(0,left/secs/10)+'%');if(left<=0)lift()};B.t=setInterval(tick,200);tick();return{line:tell(says('on',h)),bucket:true}}
   function pocket(h){const w=witness();if(w)return{line:caught(w),caught:true};if(B.took.length>1)return{line:tell(says('full',h))};const l=goods(h);if(!l.length)return{line:tell(says('bare',h))};
@@ -278,7 +281,7 @@ export function createInteract({root,rpg,story,bag,say,speak,takeable,walkTo,act
     const T=own(TRY,id)||{},k=h.kind,wet=/^(pipe|water tank)$/.test(k)||k=='object'&&/^(tank|valve|pump)$/.test(oid(h)),l=k=='object'&&own(T,oid(h))||k!='object'&&own(T,k)||wet&&T.water||k!='npc'&&T.any||(k=='npc'?TRYANY.npc:TRYANY.any);
     return{line:tell(pick(l,key(h),id).replace('{i}',nm(id)))}}
   /* ---------- verbs ---------- */
-  function run(verb,h,itemId){if(!h)return{verb,line:tell('There is nothing there. You look at it anyway.')};const base={verb,hit:h},done=o=>({...base,...o});close();
+  function run(verb,h,itemId){if(!h)return{verb,line:tell('There is nothing there. You look at it anyway.')};close();h=snap(h,verb,itemId??bag?.held?.());const base={verb,hit:h},done=o=>({...base,...o});
     if(!own(V,verb)&&verb!='item')verb='look';
     const id=verb=='item'?itemId??bag?.held?.():null;if(verb=='item'&&(!id||!I(id)||!g.has(id)))return done({line:tell(pick(EMPTY,'empty'))});
     const lim=reach[h.kind]||3,far=h.reach??h.dist;if(verb!='look'&&verb!='walk'&&h.kind!='sky'&&far>lim){

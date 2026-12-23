@@ -298,7 +298,7 @@ function attempt(seed,tryNo,mats){
   const flat=(h,f,name,id,skip=-1)=>{const l=h.fl.map((q,k)=>[k,q[2]]).sort((a,b)=>b[1]-a[1]),r=rooms[h.rooms[f+','+l[0][0]]];r.kind='flat';r.place=id;roomPlace(id,r,name)};
   const[hA,hB,hC]=ABC;flat(hA,2,'Your flat','home');flat(hA,3,'Lucky Court, 3/F','A3');flat(hA,4,'Lucky Court, 4/F','A4');flat(hB,2,'Fook On House, 2/F','B2');flat(hB,4,'Fook On House, 4/F','B4');flat(hC,3,'Jade Mansion, 3/F','C3');
   ABC.forEach((h,i)=>{const l='ABC'[i],F=frame(h.x,h.z,h.d,0);
-    places['lobby'+l]={id:'lobby'+l,name:h.name+' lobby',level:0,space:BID+h.i*16,at:F.at(1.4,0,0),c:F.at(1.4,0,-1.4),npc:[P3(F,2.3,-1.5,-.9),P3(F,.5,-1.9,.9),P3(F,2.3,-.6,-.9)],obj:[ob(P3(F,2.45,-2.2,-PI/2),wallR(F,-1.4)),ob(P3(F,.35,-2.3,PI/2),wallL(F,-1.4)),ob(P3(F,.35,-.6,PI/2),wallL(F,-2.3))]};
+    places['lobby'+l]={id:'lobby'+l,name:h.name+' lobby',level:0,space:BID+h.i*16,at:F.at(1.4,0,0),c:F.at(1.4,0,-1.4),npc:[P3(F,2.3,-.95,-.9),P3(F,.5,-1.9,.9),P3(F,.55,-.75,.9)],obj:[ob(P3(F,2.45,-2.2,-PI/2),wallR(F,-2.05)),ob(P3(F,.35,-2.3,PI/2),wallL(F,-1.4)),ob(P3(F,.35,-.6,PI/2),wallL(F,-2.3))]};
     // the three roof cells nearest the hut that nothing stands on; clear them if need be
     const cc=roofCells.filter(([x,z,q])=>q==h.h&&comp[I(x,z)]==comp[h.lobby]&&blk[I(x,z)]==h.bi&&I(x,z)!=h.lobby&&!roofUsed.has(I(x,z))&&!DIR.some(([a,b])=>brAt(x,z,a,b))).sort((p,q)=>hypot(p[0]-h.x,p[1]-h.z)-hypot(q[0]-h.x,q[1]-h.z)).map(([x,z])=>[(x+.5)*C,(z+.5)*C]);
     const Y=h.h*H,lo=F.at(1.4,0,-1.4);while(cc.length<3)cc.push([lo[0]+(cc.length-1)*.7*F.ux,lo[2]+(cc.length-1)*.7*F.uz]);const s=(k,dx,dz,yaw)=>({x:cc[k][0]+dx,y:Y,z:cc[k][1]+dz,yaw});

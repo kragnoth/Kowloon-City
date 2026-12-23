@@ -159,14 +159,17 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     const log=h('div',{cls:'rpg-log rpg-scroll',role:'log','aria-live':'polite','aria-label':talk?'Conversation':'What you see',tabindex:0}),choice=h('div',{cls:'rpg-replies','data-list':true,role:'group','aria-label':'Replies'});
     const main=h('div',{cls:'rpg-main'},log,choice),side=h('nav',{cls:'rpg-topics rpg-side','data-list':true,'aria-label':'Topics'});
     win.append(h('div',{cls:'rpg-body'},main,talk&&side));
-    C={log,choice,side,mood,main,key,like,addLike,topics,nodes,shop,talk,title,asked:new Set};paintLike();return was}
+    log.addEventListener('scroll',()=>{if(C?.log==log)more(C)});C={log,choice,side,mood,main,key,like,addLike,topics,nodes,shop,talk,title,asked:new Set};paintLike();return was}
   function paintLike(){if(!C?.talk)return;const v=Math.round(C.like()),w=v<20?'Hostile':v<40?'Wary':v<60?'Neutral':v<80?'Friendly':'Trusts you';
     if(C.shown===v)return;C.shown=v;C.mood.replaceChildren(h('span',{text:w}),meter('How much they like you',v,100,`${v} out of 100, ${w}`))}
   // one exchange: what you said, any check result, the answer
   function say(said,text,result){const c=C;c.log.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));
     const e=h('div',{cls:'rpg-line now'},said&&h('p',{cls:'said',text:said}),result&&h('p',{cls:'rpg-check '+(result.ok?'ok':'no'),text:result.text}),paras(text));
     if(e.childNodes.length)c.log.append(e);while(c.log.children.length>60)c.log.firstChild.remove();c.last=e}
-  function settle(){const c=C;if(!c)return;paintLike();if(c.last?.isConnected){c.log.scrollTop=0;c.log.scrollTop=c.last.getBoundingClientRect().top-c.log.getBoundingClientRect().top-6}} // start of the newest line, not its end
+  function settle(){const c=C;if(!c)return;paintLike();if(c.last?.isConnected){c.log.scrollTop=0;fit(c);c.log.scrollTop=c.last.getBoundingClientRect().top-c.log.getBoundingClientRect().top-6;more(c)}}
+  // a long answer gets a taller window, and says so if it still runs on
+  function fit(c){if(!win||win.classList.contains('menu'))return;win.style.height='';const room=c.log.clientHeight,need=c.last.offsetHeight+10;if(need>room&&room)win.style.height=Math.round(Math.min(win.offsetHeight+need-room,innerHeight*.72))+'px'}
+  function more(c){c.main.classList.toggle('more',c.log.scrollHeight-c.log.scrollTop-c.log.clientHeight>14)} // start of the newest line, not its end
   const row=(n,text,hint,on,o={})=>h('button',{type:'button','data-n':n<=9?n:null,'data-k':o.key,cls:o.cls,disabled:o.disabled,'aria-description':o.mark,on},h('b',{'aria-hidden':'true',text:n<=9?n:''}),h('span',{text}),hint&&h('em',{text:hint}));
   function choose(opts){const c=C,had=win.contains(document.activeElement)?document.activeElement.dataset.k:null;
     if(!opts&&!c.talk)opts=[c.again&&{text:'Look again',run:c.again},{text:'Leave it',run:close}].filter(Boolean);
