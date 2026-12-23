@@ -1,6 +1,7 @@
 // Walled-city generator. Everything is laid out on a grid of cells; facades, rooms and clutter are real geometry
 // textured from the painted sheets, with light baked into the vertices.
 import * as T from 'three';
+import {dress} from './greebles.js';
 const {sin,cos,PI,abs,min,max,hypot,floor}=Math;
 export const C=2.8, H=2.8, N=32, BID=100000;
 export const HOUSES=['Lucky Court','Fook On House','Jade Mansion'];
@@ -85,7 +86,7 @@ function attempt(seed,tryNo,mats){
   for(const h of houses)for(let f=1;f<h.h;f++)h.fl.forEach(([x,z,n],k)=>{const r=roomRec({cx:x,cz:z,d:h.d,depth:n,level:f,kind:R.c(.85)?'flat':'workshop',house:h.i});(h.rooms=h.rooms||{})[f+','+k]=r.id});
 
   /* ---- geometry batches, one per chunk and material */
-  const CH=8,lights=[];let batch=new Map(),rm=-1,tint=[1,1,1],glow=0,col=[];
+  const CH=8,lights=[];let batch=new Map(),batch0=batch,rm=-1,tint=[1,1,1],glow=0,col=[];
   const bat=(mt,x,z)=>{const k=mt+','+floor(x/C/CH)+','+floor(z/C/CH);let b=batch.get(k);if(!b)batch.set(k,b={mt,p:[],n:[],u:[],t:[],g:[],r:[],ix:[]});return b};
   const quad=(mt,a,b,c,d,uv,sub=1,sv=sub)=>{ // a bottom-left, b bottom-right, c top-right, d top-left
     const g=bat(mt,(a[0]+c[0])/2,(a[2]+c[2])/2),e=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],f=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];
@@ -107,11 +108,16 @@ function attempt(seed,tryNo,mats){
     quad(mt,a(u0,v0,n0),a(u0,v0,n1),a(u0,v1,n1),a(u0,v1,n0),us);quad(mt,a(u1,v0,n1),a(u1,v0,n0),a(u1,v1,n0),a(u1,v1,n1),us);
     quad(mt,a(u0,v1,n1),a(u1,v1,n1),a(u1,v1,n0),a(u0,v1,n0),ut);quad(mt,a(u0,v0,n0),a(u1,v0,n0),a(u1,v0,n1),a(u0,v0,n1),ut)};
   const wb=(F,u0,v0,n0,u1,v1,n1)=>box(F,0,u0,v0,n0,u1,v1,n1,wuv(F,u0,v0,u1,v1),wuv(F,0,v0,n1-n0,v1),wuv(F,u0,0,u1,n1-n0));
-  const tube=(p,q,r,k,len,n=6)=>{const d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hypot(...d);const up=abs(d[1])>l*.7?[1,0,0]:[0,1,0];let a=[d[1]*up[2]-d[2]*up[1],d[2]*up[0]-d[0]*up[2],d[0]*up[1]-d[1]*up[0]],al=hypot(...a);a=a.map(v=>v/al);const b=[(d[1]*a[2]-d[2]*a[1])/l,(d[2]*a[0]-d[0]*a[2])/l,(d[0]*a[1]-d[1]*a[0])/l],y=TR[k];
+  const tube=(p,q,r,k,len,n=6)=>{const vy=abs(q[1]-p[1]);if(vy>H*1.2){const m=Math.ceil(vy/H),at=t=>[0,1,2].map(i=>p[i]+(q[i]-p[i])*t);for(let i=0;i<m;i++)tube(at(i/m),at((i+1)/m),r,k,(len??vy/2.2)/m,n);return}const d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hypot(...d);const up=abs(d[1])>l*.7?[1,0,0]:[0,1,0];let a=[d[1]*up[2]-d[2]*up[1],d[2]*up[0]-d[0]*up[2],d[0]*up[1]-d[1]*up[0]],al=hypot(...a);a=a.map(v=>v/al);const b=[(d[1]*a[2]-d[2]*a[1])/l,(d[2]*a[0]-d[0]*a[2])/l,(d[0]*a[1]-d[1]*a[0])/l],y=TR[k];
     for(let i=0;i<n;i++){const s=i/n*2*PI,t=(i+1)/n*2*PI,o=w=>[0,1,2].map(j=>(a[j]*cos(w)+b[j]*sin(w))*r),e=o(s),f=o(t),v0=y[0]+(y[1]-y[0])*abs(1-i/n*2),v1=y[0]+(y[1]-y[0])*abs(1-(i+1)/n*2);
       const P=(c,o)=>[c[0]+o[0],c[1]+o[1],c[2]+o[2]];quad(2,P(p,e),P(q,e),P(q,f),P(p,f),[0,v1/1024,len??l/2.2,v0/1024])}};
   const withT=(t,f)=>{const o=tint;tint=t.map((v,i)=>v*o[i]);f();tint=o},pure=(t,f)=>{const o=tint;tint=t;f();tint=o},lum=(g,f)=>{const o=glow;glow=g;f();glow=o};
   const light=(p,c,r,k=1)=>lights.push({p,c:c.map(v=>v*k),r,room:rm});
+  // place a ready-made part: u right, v up, n out of the wall, in the frame F
+  const stamp=(F,g,{u=0,v=0,n=0,rot=0,s=1,t=null,glow:gl=0}={})=>{if(!g)return;const o=F.at(0,0,0),e=[F.at(1,0,0),F.at(0,1,0),F.at(0,0,1)].map(q=>q.map((w,i)=>w-o[i])),c=cos(rot)*s,k=sin(rot)*s,m=F.at(u,v,n);
+    for(const q of g.parts){const b=bat(q.mt,m[0],m[2]),i0=b.p.length/3,N_=q.p.length/3;for(let i=0;i<N_;i++){const a=q.p[i*3],y=q.p[i*3+1],z=q.p[i*3+2]*s,A_=u+a*c-y*k,B_=v+a*k+y*c,P=F.at(A_,B_,n+z),nx=q.n[i*3],ny=q.n[i*3+1],nz=q.n[i*3+2],X_=(nx*c-ny*k)/s,Y_=(nx*k+ny*c)/s;b.p.push(...P);for(let j=0;j<3;j++)b.n.push(e[0][j]*X_+e[1][j]*Y_+e[2][j]*nz);b.u.push(q.u[i*2],q.u[i*2+1]);const T_=q.t||[1,1,1];b.t.push(...(t?T_.map((w,j)=>w*t[j]):T_));b.g.push(max(gl,q.glow||0));b.r.push(rm)}for(const i of q.ix)b.ix.push(i0+i)}};
+  const deco=(fn,F,o)=>{if(!dress||!dress[fn])return;const f=rng(floor(abs(F.ox??0)*131+abs(F.oz??0)*717+(o.level||0)*53+(F.d||0)*7+seed*3)+fn.length),s0=tint;tint=[1,1,1];dress[fn]({F,R:f,C,H,seed,...o,stamp:(g,q)=>stamp(o.F||F,g,q),stampOn:(X_,g,q)=>stamp(X_,g,q),light:(u,v,n,c,r,k)=>light((o.F||F).at(u,v,n),c,r,k),solid:(u0,n0,u1,n1,h=1)=>{const X_=o.F||F,a=X_.at(u0,0,n0),b=X_.at(u1,0,n1);addC(a[0],a[2],b[0],b[2],a[1],a[1]+h)}});tint=s0};
+  const inner=(F,o=.02)=>({...F,at:(u,v,n)=>F.at(C-u,v,-o-n)});
   const bulb=(p,c)=>{const F={at:(u,v,n)=>[p[0]+u,p[1]+v,p[2]+n]};pure(c.map(v=>.6+v*.5),()=>lum(1.6,()=>box(F,0,-.05,-.07,-.05,.05,.07,.05,[.4,.4,.42,.42])))};
 
   /* ---- colliders */
@@ -183,6 +189,8 @@ function attempt(seed,tryNo,mats){
     else if(kind=='tea'){const n=-D+.9;pure([1,1,1],()=>box(F,2,.12,0,n-.02,1.9,.95,n+.4,tr('mosaic',.6),tr('mosaic',.15),tr('wood',.6)));col(.1,n-.02,1.9,n+.4);shelf(.3,2.5,-D+.02);if(depth>1){table(1.9,-2.3,2.62,-1.55);st(1.62,-1.9);table(.2,-2.95,.9,-2.2);st(1.1,-2.6)}else st(2.3,-1.0);poster(1.3,1,R.i(0,9));q.keep=[1.3,n-.32]}
     else if(kind=='clinic'){wood(1.1,.42,-D+.6,1.75,.52,-D+1.9,[.5,.85,.85]);wood(1.2,0,-D+.9,1.6,.42,-D+1.5,[.7,.75,.8]);wood(1.1,.5,-D+.55,1.75,1.15,-D+.68,[.5,.85,.85]);col(1.05,-D+.5,1.8,-D+1.95);shelf(1.95,2.68,-D+.02);const p=a(1.95,1.8,-D+1.3);bulb(p,[.85,.95,1]);light(p,[.7,.9,1],2.5,.7);poster(1.2,1,2);if(depth>1)q.keep=[.6,-D+1.4]}
     else{pure([1,1,1],()=>box(F,1,.7,0,-D+1.05,2.68,.92,-D+1.45,tile(12,[14,150,240,216]),tr('wood',.2),tile(12,[38,36,212,62])));col(.7,-D+1.05,2.7,-D+1.45);goods(1.5,2.6,.92,-D+1.1,-D+1.35);shelf(.14,2.66,-D+.02);if(depth>1){const n=-2.4;for(const v of[.3,.8,1.3]){pure([1,1,1],()=>box({...F,at:(u,v_,n_)=>a(w1-n_,v_,n-u+.6)},2,0,v,0,1.2,v+.04,.3,tr('wood',.5)))}col(w1-.3,n-.6,w1,n+.6);poster(1.5,.95,R.i(0,9))}q.keep=[1.7,-D+.72]}
+    {const wl_=D-.12,f=g=>({...F,at:g}),surf={flat:depth>1?[[1.95,2.66,-2.6,-1.6,.74]]:[],tea:[[.1,1.9,-D+.88,-D+1.3,.95]].concat(depth>1?[[1.9,2.62,-2.3,-1.55,.74],[.2,.9,-2.95,-2.2,.74]]:[]),clinic:[],shop:[[.7,2.68,-D+1.05,-D+1.45,.92]],workshop:[[.7,2.68,-D+1.05,-D+1.45,.92]]}[kind];
+      deco('room',F,{kind,depth,level:q.level,named:!!q.place,D,h:hh,w:w1-w0,walls:{left:{F:f((u,v,n)=>F.at(w0+n,v,-.12-u)),w:wl_},right:{F:f((u,v,n)=>F.at(w1-n,v,-D+u)),w:wl_},back:{F:f((u,v,n)=>F.at(w0+u,v,-D+n)),w:w1-w0}},surfaces:surf.map(([u0,u1,n0,n1,v])=>({F:f((u,y,n)=>F.at(u0+u,v+y,n0+n)),w:u1-u0,d:n1-n0,v})),ceiling:f((u,v,n)=>F.at(u,hh-n,-.12-v))})}
     if(R.c(.4)){const p=a(.32,0,-.42-R()*.2);pure([.75,.25,.2],()=>lum(.9,()=>box(L(p[0],p[2],0,p[1]),0,-.1,0,-.1,.1,.22,.1,[.1,.1,.2,.2])));light([p[0],p[1]+.4,p[2]],[1,.18,.12],1.8,.8)}
     rm=-1;
     // walls of the room
@@ -202,10 +210,10 @@ function attempt(seed,tryNo,mats){
     const F=frame(x,z,d),top=solid[s]?B(x,z).h:7,style=R();
     for(let f=0;f<top;f++){if(!isS(x,z,f)||isS(x+a,z+b,f))continue;const y=f*H;tint=info[bi].t;any=true;
       if(f==0){const n=ground.get(x+','+z+','+d);
-        if(n){const r0=R;outside(n,bi);inside(n);R=r0;continue}
+        if(n){const r0=R;outside(n,bi);inside(n);R=r0;tint=[1,1,1];rm=-1;deco('wall',F,{F:frame(x,z,d,0),kind:'door',sign:n.sign>=0,level:0,covered:!!cover[I(x+a,z+b)]});continue}
         const hs=houses.find(h=>h.lobby==s&&h.d==d);if(hs){wall(F,0,0,dl,H,0,1,2);wall(F,dr,0,C,H,0,1,2);wall(F,dl,dh,dr,H);jambs(F);
           if(hs.name){const X=hs.sign*341;pure([1,1,1],()=>lum(1.1,()=>pan(F,4,.45,2.32,2.35,2.78,.12,[(X+2)/1024,918/1024,(X+338)/1024,1020/1024])));box(F,2,.42,2.3,0,2.38,2.8,.11,tr('wood',.6),tr('wood',.05));light(F.at(1.4,2.2,.8),[1,.82,.5],5.5,1.1)}
-          const p=F.at(dr+.35,2.0,.16);bulb(p,[.7,1,.85]);light(F.at(dr+.35,2.0,.4),[.6,1,.8],4,.8);continue}
+          const p=F.at(dr+.35,2.0,.16);bulb(p,[.7,1,.85]);light(F.at(dr+.35,2.0,.4),[.6,1,.8],4,.8);deco('wall',F,{F:frame(x,z,d,0),kind:'lobby',sign:!!hs.name,level:0,covered:!!cover[I(x+a,z+b)]});continue}
         const k=R();if(k<.2){const t=R.p([10,11]);wall(F,0,0,C,H,0,2,2);pan(F,1,.3,0,2.5,2.2,.02,tile(t,[36,52,222,244]));box(F,1,.2,2.12,0,2.6,2.5,.3,tile(t,[22,16,234,54]));if(R.c(.6))hsign(F,2.55,R.i(0,15),.5,2.3)}
         else if(k<.36){const t=R.p([12,13]),on=R.c(.6);wall(F,0,0,C,H,0,2,2);lum(on?.9:0,()=>box(F,1,.1,0,0,2.7,2.7,.1,on?lit(t,[4,16,250,250]):tile(t,[4,16,250,250]),tr('wood',.03)));if(on)light(F.at(C/2,1.3,.8),[1,.66,.32],4,.7);if(R.c(.5))awning(F,3)}
         else if(k<.46){wall(F,0,0,C,H,0,2,2);box(F,1,.85,.7,0,2.05,1.9,.14,tile(14,[36,36,220,222]),tile(14,[36,36,60,222]))}
@@ -213,8 +221,9 @@ function attempt(seed,tryNo,mats){
         else if(k<.68&&!cover[I(x+a,z+b)]){wall(F,0,0,C,H,0,2,2);pure([1,1,1],()=>box(F,1,.7,.75,0,2.1,1.95,.25,Pr(70,670,262,826),Pr(402,672,456,826)))}
         else if(k<.86&&claimed[s]<0)win(F,0,2,R.c(.5));else wall(F,0,0,C,H,0,2,3);
         if(info[bi].sk)pan(F,2,0,0,C,.42,.012,tr('mosaic',.82));
+        deco('wall',F,{F:frame(x,z,d,0),kind:k<.2?'shutter':k<.36?'shop':k<.46?'vent':k<.6?'meter':k<.68?'mail':k<.86&&claimed[s]<0?'window':'blank',level:0,covered:!!cover[I(x+a,z+b)]});
       }else{const on=R.c(.42);if(f>=6){R.c(.35)?wall(F,0,y,C,y+H):(wall(F,0,y,C,y+H),lum(on?.95:0,()=>{const t=R.p([0,1,2,3]);const b=[[20,28,236,244],[40,12,220,240],[44,16,212,240],[50,30,206,216]][t];pan(F,1,.4,y+.3,2.4,y+2.35,.02,on?lit(t,b):tile(t,b))}))}
-        else{const k=R();if(k<.2)win(F,y,0,on);else if(k<.38)win(F,y,1,on);else if(k<.5)win(F,y,2,on);else if(k<.73)cage(F,y,on);else if(k<.9)bump(F,y,on);else wall(F,0,y,C,y+H);
+        else{const k=R();if(k<.2)win(F,y,0,on);else if(k<.38)win(F,y,1,on);else if(k<.5)win(F,y,2,on);else if(k<.73)cage(F,y,on);else if(k<.9)bump(F,y,on);else wall(F,0,y,C,y+H);deco('wall',F,{F:frame(x,z,d,y),kind:k<.5?'window':k<.73?'cage':k<.9?'bump':'blank',level:f,covered:false});
           if(R.c(.3))ac(F,y+.06,R.r(.05,1.9));
           if(f<4&&R.c(.13))vsign(F,y+R.r(-.2,.2),R.i(0,9),R.p([.12,C-.12]))}}
       if(f&&f%2==0)box(F,2,0,y-.12,0,C,y+.1,.09,tr('ledge',.9,x*.9+z*.9),tr('ledge',.05));
@@ -234,6 +243,7 @@ function attempt(seed,tryNo,mats){
     else if((ns||ew)&&!inSq(x,z)){const n=R.i(0,3);for(let k=0;k<n;k++){const y=R.r(2.9,9),o=R.r(-1,1),o2=o+R.r(-.8,.8),sg=R.r(.15,.5),P=t=>ns?[mx+o+(o2-o)*t,y-sg*4*t*(1-t),z0+C*t]:[x0+C*t,y-sg*4*t*(1-t),mz+o+(o2-o)*t];
         if(R.c(.65))for(let s=0;s<6;s++){const p=P(s/6),q2=P((s+1)/6),h=R.r(.05,.09);quad(2,[p[0],p[1]-h,p[2]],[q2[0],q2[1]-h,q2[2]],[q2[0],q2[1]+h,q2[2]],[p[0],p[1]+h,p[2]],tr('cable',.17,s*.17))}
         else{for(let s=0;s<4;s++){const p=P(.1+s*.2),q2=P(.1+s*.2+.16),h=R.r(.45,.8);pure(R.p([[.95,.92,.86],[.75,.28,.25],[.35,.55,.62],[.92,.75,.42],[.5,.6,.45],[.6,.45,.6]]),()=>quad(0,[p[0]+.03,p[1]-h,p[2]+.03],[q2[0],q2[1]-h,q2[2]],q2,p,[.1,.1,.3,.4],1,2))}tube(P(0),P(1),.008,'cable',.2,3)}}}
+    deco('alley',{ox:x0,oz:z0},{F:L(mx,mz,ew?0:PI/2),covered:!!cover[i],across:ns||ew,level:0,square:inSq(x,z)});
     // clutter hugging the walls
     if(!inSq(x,z))DIR.forEach(([a,b],d)=>{if(cellFree(x+a,z+b)||room[I(x+a,z+b)]>=0||!R.c(.3))return;const u=R.r(-.9,.9),px=mx+a*(C/2-.28)+(b?u:0),pz=mz+b*(C/2-.28)+(a?u:0),k=R();if(k<.3)gas(px,pz);else if(k<.75){const s=R.r(.16,.24);crate(px,pz,s,0);if(R.c(.5))crate(px+R.r(-.04,.04),pz+R.r(-.04,.04),s*.85,R.r(-.3,.3),s*1.3)}else stool(px,pz,R()*3)});
   }
@@ -259,9 +269,10 @@ function attempt(seed,tryNo,mats){
     const n=br.L*(br.h0==br.h1?7:12);for(let k=0;k<n;k++){const t0=k/n,t1=(k+.86)/n,j=((k*7)%5-2)*.02,fl=br.h0==br.h1,m0=fl?t0:(t0+t1)/2,Q=(t,s,v)=>{const p=P(t,s,v);if(!fl)p[1]=(br.h0+(br.h1-br.h0)*m0)*H+v;return p};withT([.8+.1*(k%3),.85,.85],()=>{quad(2,Q(t0,-.62+j,0),Q(t0,.62+j,0),Q(t1,.62+j,0),Q(t1,-.62+j,0),tr('wood',.4,k*.17));quad(2,Q(t0,-.62+j,-.05),Q(t0,.62+j,-.05),Q(t0,.62+j,0),Q(t0,-.62+j,0),tr('wood',.4,k*.3))})}
     for(const s of[-.6,.6]){for(const v of[.5,.95])tube(P(0,s,v),P(1,s,v),.018,'cable',.8,4);for(const t of[0,.5,1])tube(P(t,s,-.05),P(t,s,1),.03,'pipe',.4,4);const p=P(0,s+(s>0?.05:-.05),0),e=P(1,s+(s>0?.13:-.13),0);addC(p[0],p[2],e[0],e[2],min(br.h0,br.h1)*H-.3,max(br.h0,br.h1)*H+1.2)}
     const m1=P(.5,0,1.9);light(P(.5,0,1.5),[1,.7,.4],4.5,.6);tube(P(0,-.6,2.1),P(1,-.6,2.1),.008,'cable',.3,3);bulb(P(.5,-.6,2.03),[1,.8,.5])}
+  const later=[];
   // rooftop life
   const roofUsed=new Set();{const by=new Map();for(const c of roofCells)(by.get(c[2])||by.set(c[2],[]).get(c[2])).push(c);
-    for(const[x,z,h]of roofCells){const i=I(x,z),y=h*H,mx=(x+.5)*C,mz=(z+.5)*C;if(cover[i]||houses.some(q=>q.lobby==i)||DIR.some(([a,b])=>brAt(x,z,a,b))||named&&0)continue;const k=R();
+    for(const[x,z,h]of roofCells){const i=I(x,z),y=h*H,mx=(x+.5)*C,mz=(z+.5)*C;if(cover[i]||houses.some(q=>q.lobby==i)||DIR.some(([a,b])=>brAt(x,z,a,b))||named&&0)continue;const k=R();later.push([x,z,h,k]);
       if(k<.14){tank(mx,y,mz);addC(mx-.7,mz-.7,mx+.7,mz+.7,y,y+2);roofUsed.add(i)}
       else if(k<.3){const F=L(mx+R.r(-.6,.6),mz+R.r(-.6,.6),R()*6,y),a=F.at;pure([1,1,1],()=>{const uv=Pr(66,256,270,418);quad(1,a(-1,0,0),a(1,0,0),a(1,1.7,0),a(-1,1.7,0),uv)})}
       else if(k<.42){const F=L(mx,mz,R.i(0,3)*PI/2,y);tint=[1,1,1];for(const[u0,u1,n0,n1]of[[-.95,.95,-.8,-.74],[-.95,-.89,-.8,.8],[.89,.95,-.8,.8],[-.95,.95,.74,.8]])box(F,5,u0,0,n0,u1,1.95,n1,X5(2,0,0,512,500),X5(2,0,0,300,500));box(F,1,-.4,0,.8,.35,1.8,.83,tile(9,[74,46,182,234]));const a=F.at;quad(2,a(-1.1,1.9,1.05),a(1.1,1.9,1.05),a(1.1,2.15,-.95),a(-1.1,2.15,-.95),tr('tin',1.2));addC(mx-.95,mz-.95,mx+.95,mz+.95,y,y+2);roofUsed.add(i)}
@@ -269,6 +280,7 @@ function attempt(seed,tryNo,mats){
       else if(k<.7){withT([1,1,1],()=>{const F=L(mx+R.r(-.7,.7),mz+R.r(-.7,.7),R()*3,y);box(F,2,-.35,0,-.15,.35,.25,.15,tr('wood',.3));for(let s=0;s<5;s++){const u=-.3+s*.14;pure([.35,.55+R()*.15,.25],()=>quad(0,F.at(u-.06,.22,0),F.at(u+.08,.22,.05),F.at(u+.1,.5+R()*.2,.03),F.at(u-.05,.5,0),[.1,.1,.2,.2]))}})}}}
 
 
+  const nearPlace=(x,z,y)=>Object.values(places).some(p=>p.roof&&[...p.npc,...p.obj.map(o=>o.surf)].some(q=>hypot(q.x-x,q.z-z)<1.9&&abs(q.y-y)<1));
   /* ---- named places with spots for people and things */
   const P3=(F,u,n,yaw=0,v=0)=>{const p=F.at(u,v,n);return{x:p[0],y:p[1],z:p[2],yaw:atan2(F.nx,F.nz)+yaw}},atan2=Math.atan2,places={};
   const wallR=(F,n)=>P3(F,C-.11,n,-PI/2,1.0),wallL=(F,n)=>P3(F,.11,n,PI/2,1.0),ob=(surf,wall)=>({surf,wall});
@@ -294,6 +306,7 @@ function attempt(seed,tryNo,mats){
     const wl=DIR.findIndex(([a,b])=>solid[I(free[0]+a,free[1]+b)]&&!taken.has(I(free[0]+a,free[1]+b))),F=frame(free[0]+DIR[wl][0],free[1]+DIR[wl][1],wl^1);
     places.passage={id:'passage',name:'Covered passage',level:0,space:-1,at:F.at(1.4,0,1.4),c:F.at(1.4,0,1.4),npc:[P3(F,.6,.5),P3(F,2.1,.5),P3(F,1.4,2.3,PI)],obj:[ob(P3(F,1.35,.35),P3(F,1.35,.02,0,1)),ob(P3(F,2.5,.35),P3(F,2.55,.02,0,1)),ob(P3(F,.2,.35),P3(F,.25,.02,0,1))]}}
 
+  batch=batch0;for(const[x,z,h,k]of later)deco('roof',{ox:x*C,oz:z*C},{F:L((x+.5)*C,(z+.5)*C,0,h*H),level:h,free:k>=.7&&!nearPlace((x+.5)*C,(z+.5)*C,h*H),edges:DIR.map(([a,b],d)=>{const j=I(x+a,z+b);return topH(j)<h?{F:inner(frame(x,z,d,h*H),.17)}:null}).filter(Boolean)});batch0=batch;
   /* ---- interiors above the street are built when you come near */
   const IW=(F,u0,v0,u1,v1,n,uv,mt=5,s=1,t=2)=>quad(mt,F.at(u1,v0,n),F.at(u0,v0,n),F.at(u0,v1,n),F.at(u1,v1,n),uv,s,t);
   const G6=(u0,v0,u1,v1)=>X5(6,u0/C*512,512-v1/hh*512,u1/C*512,512-v0/hh*512);
@@ -309,11 +322,12 @@ function attempt(seed,tryNo,mats){
         IW(F,0,0,C,hh,-.012,G6(0,0,C,hh),5,2,2);
         const k=R();if(d==h.d&&f){lum(.9,()=>IW(F,.85,.8,1.95,2.05,-.03,lit(R.p([0,2]),R.c(.5)?[80,45,176,208]:[80,58,176,212]),1,1,1));light(F.at(1.4,1.4,-.5),[.9,.6,.35],2.4,.4)}
         else if(k<.2)IW(F,.7,.9,1.8,2,-.04,X5(15),5,1,1);else if(k<.34)IW(F,.8,.9,1.75,1.85,-.05,X5(12),5,1,1);else if(k<.42){lum(.75,()=>IW(F,1.1,.15,1.6,.75,-.04,X5(14),5,1,1));light(F.at(1.35,.5,-.3),[1,.2,.12],1.8,.7)}
+        deco('corridor',F,{F:inner(F),level:f,h:hh,named:!f&&!!h.name,taken:d==h.d&&f?'window':k<.42?'panel':'',house:h.i});
         if(d!=h.d&&R.c(.6)){tube(F.at(0,hh-.14,-.1),F.at(C,hh-.14,-.1),.045,'pipe',1.1,5);tube(F.at(0,hh-.27,-.08),F.at(C,hh-.27,-.08),.025,'gutter',1.1,4)}});
       if(ci==0){const F=h.SF;pure([1,1,1],()=>lum(.7,()=>pan({at:(u,v,n)=>F.at(u,y+v,n)},4,1.15,hh-.42,1.65,hh-.06,.02,[(f*100+3)/1024,407/1024,(f*100+97)/1024,505/1024])))}
       if(R.c(.35)&&ci){const sx=mx+a*.9,sz=mz+b*.9;R.c(.5)?crate(sx,sz,.2,0,y):stool(sx,sz,1,y)}});
     // stairwell for this level
-    if(f<h.h){const F=h.SF,Q=(u,v,p)=>F.at(u,y+v,-p),SG=(u0,u1)=>[u0,u1],st=X5(5),wl=(p,q)=>quad(5,p,q,[q[0],q[1]+H,q[2]],[p[0],p[1]+H,p[2]],X5(6),2,3);
+    if(f<h.h){const F=h.SF,Q=(u,v,p)=>F.at(u,y+v,-p),SG=(u0,u1)=>[u0,u1],st=X5(5),wl=(p,q)=>{quad(5,p,q,[q[0],q[1]+hh,q[2]],[p[0],p[1]+hh,p[2]],X5(6),2,3);quad(5,[p[0],p[1]+hh,p[2]],[q[0],q[1]+hh,q[2]],[q[0],q[1]+H,q[2]],[p[0],p[1]+H,p[2]],X5(6,0,0,512,56),2,1)};
       wl(Q(.012,0,-.02),Q(.012,0,C));wl(Q(C-.012,0,C),Q(C-.012,0,-.02));wl(Q(0,0,C-.012),Q(C,0,C-.012));
       if(!f){quad(5,Q(0,.004,0),Q(C,.004,0),Q(C,.004,C),Q(0,.004,C),X5(7),2);quad(5,Q(1.4,0,.3),Q(C,0,.3),Q(C,1.5,.3),Q(1.4,1.5,.3),X5(3),1);quad(5,Q(1.4,1.5,.3),Q(C,1.5,.3),Q(C,1.5,1.9),Q(1.4,1.5,1.9),X5(3),1)}
       else quad(5,Q(0,.004,0),Q(C,.004,0),Q(C,.004,.3),Q(0,.004,.3),X5(5,0,0,512,60));
@@ -322,21 +336,32 @@ function attempt(seed,tryNo,mats){
         const w=1.4+v,q0=2-s*.2125,q1=q0-.2125;quad(5,Q(C,w,q0),Q(1.42,w,q0),Q(1.42,w+.175,q0),Q(C,w+.175,q0),r);quad(5,Q(1.42,w+.175,q1),Q(C,w+.175,q1),Q(C,w+.175,q0),Q(1.42,w+.175,q0),t)}
       quad(5,Q(0,1.4,2),Q(C,1.4,2),Q(C,1.4,C),Q(0,1.4,C),X5(5),2);withT([.7,.7,.7],()=>{quad(5,Q(0,1.24,2),Q(C,1.24,2),Q(C,1.24,C),Q(0,1.24,C),X5(3));quad(5,Q(0,-.16,.3),Q(1.38,-.16,.3),Q(1.38,1.24,2),Q(0,1.24,2),X5(3));quad(5,Q(1.42,2.64,.3),Q(C,2.64,.3),Q(C,1.24,2),Q(1.42,1.24,2),X5(3))});
       for(const[u,v0,v1]of[[1.38,0,1.4],[1.42,2.8,1.4]]){quad(2,Q(u,v0,.3),Q(u,v1,2),Q(u,v1+.9,2),Q(u,v0+.9,.3),tr('rail',.5));quad(5,Q(u,v0-.16,.3),Q(u,v1-.16,2),Q(u,v1,2),Q(u,v0,.3),X5(3,0,0,512,60))}
+      deco('stairs',F,{F:{...F,at:(u,v,n)=>F.at(u,y+v,-C+.02+n)},level:f});
       const p=Q(1.4,2.2,C-.2);bulb(p,[.8,1,.9]);light(p,[.75,1,.88],4.6,1.0)}
     rm=-1}
   function stairCols(h){const F=h.SF,top=h.h*H+2.4,c=(u0,p0,u1,p1,y0,y1)=>{const a=F.at(u0,0,-p0),b=F.at(u1,0,-p1);addC(a[0],a[2],b[0],b[2],y0,y1)};c(-.02,0,.05,C,0,top);c(C-.05,0,C+.02,C,0,top);c(0,C-.06,C,C,0,top);c(1.37,.32,1.43,1.98,0,top-1.4);c(1.4,.3,C,.36,0,1.3)}
   for(const h of houses)stairCols(h);
 
+  const uvn=(F,x,z)=>[(x-F.ox)*F.ux+(z-F.oz)*F.uz,(x-F.ox)*F.nx+(z-F.oz)*F.nz];
   /* ---- bake light into vertices */
   const LG=new Map(),LC=4,gridL=(l,add)=>{for(let i=floor((l.p[0]-l.r)/LC);i<=floor((l.p[0]+l.r)/LC);i++)for(let j=floor((l.p[2]-l.r)/LC);j<=floor((l.p[2]+l.r)/LC);j++){const k=i*1000+j,a=LG.get(k)||LG.set(k,[]).get(k);if(add)a.push(l);else{const q=a.indexOf(l);if(q>=0)a.splice(q,1)}}};for(const l of lights)gridL(l,true);
   const none=[],near=(x,z)=>LG.get(floor(x/LC)*1000+floor(z/LC))||none;
   const amb=(y,ny,r,o)=>{if(r>=0){o[0]=.20;o[1]=.18;o[2]=.17;return}const h=min(1,y/24),k=.42+h*.95,s=.62+.38*ny;o[0]=(.27*s+.05)*k;o[1]=(.27*s+.03)*k;o[2]=(.40*s+.02)*k};
+  // nothing here was built with a spirit level: grid corners drift a few centimetres, more on upper floors
+  const drift=new Map(),node=(i,k,j)=>{const key=(i*64+k)*64+j;let v=drift.get(key);if(!v){const f=rng(key*31+seed);f();const a=k<=0?0:min(.085,.05+k*.008);drift.set(key,v=[(f()*2-1)*a,(f()*2-1)*a])}return v};
+  const warp=(x,y,z)=>{const i=floor(x/C),j=floor(z/C),k=max(0,floor(y/H)),u=x/C-i,w=z/C-j,t=min(1,max(0,y/H-k));let X=0,Z=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++){const f=(a?u:1-u)*(b?w:1-w)*(c?t:1-t);if(f<1e-4)continue;const q=node(i+a,k+c,j+b);X+=q[0]*f;Z+=q[1]*f}return[X,Z]};
+  // corners collect shadow: count how many surfaces meet near a vertex
+  const crease=(x,y,z,ny,r)=>{let k=0;if(r>=0&&r<BID){const q=rooms[r],[u,n]=uvn(q.F,x,z),v=y-q.level*H;k=(u<.14||u>C-.14)+(n>-.17||n<-q.D+.05)+(v<.04||v>2.47)}
+    else if(r>=BID){const v=y-floor((y+.02)/H)*H,e=min(x/C-floor(x/C),1-x/C+floor(x/C)),g=min(z/C-floor(z/C),1-z/C+floor(z/C));if(abs(ny)<.5)k=(v<.04||(v>2.47&&v<2.6)?1:0)+(e<.02&&g<.02?1:0)+1;else k=1}
+    else if(y<.03&&ny>.5){const i=floor(x/C),j=floor(z/C),u=x/C-i,w=z/C-j,s=(a,b)=>inb(i+a,j+b)&&solid[I(i+a,j+b)];k=1+((u<.02&&(s(-1,0)||s(0,0)))||(u>.98&&s(1,0))?1:0)+((w<.02&&(s(0,-1)||s(0,0)))||(w>.98&&s(0,1))?1:0)}
+    return k>2?.46:k==2?.68:1};
   let verts=0;const am=[0,0,0];
   function bake(map){const group=new T.Group();
   for(const b of map.values()){const n=b.p.length/3,c=new Uint8Array(n*4);verts+=n;
     for(let i=0;i<n;i++){const x=b.p[i*3],y=b.p[i*3+1],z=b.p[i*3+2],nx=b.n[i*3],ny=b.n[i*3+1],nz=b.n[i*3+2],r=b.r[i];amb(y,ny,r,am);let[R_,G_,B_]=am;
       for(const l of near(x,z)){if(l.room!==r)continue;const dx=l.p[0]-x,dy=l.p[1]-y,dz=l.p[2]-z,d2=dx*dx+dy*dy+dz*dz,q=l.r*l.r;if(d2>=q)continue;const d=Math.sqrt(d2)||1,f=1-d2/q,s=(dx*nx+dy*ny+dz*nz)/d,k=f*f*(.3+.7*(s>0?s:abs(s)*.35));R_+=l.c[0]*k;G_+=l.c[1]*k;B_+=l.c[2]*k}
-      const g=b.g[i];if(g){R_=max(R_,g);G_=max(G_,g);B_=max(B_,g)}
+      const g=b.g[i];if(!g){const o=crease(x,y,z,ny,r);R_*=o;G_*=o;B_*=o;const q=warp(x,y,z);b.p[i*3]+=q[0];b.p[i*3+2]+=q[1]}else{const q=warp(x,y,z);b.p[i*3]+=q[0];b.p[i*3+2]+=q[1]}
+      if(g){R_=max(R_,g);G_=max(G_,g);B_=max(B_,g)}
       if(r<0&&!g&&y<.5&&ny<.5){const o=.72+.28*y*2;R_*=o;G_*=o;B_*=o}
       const sh=v=>v>1?1+(v-1)*.55:v;c[i*4]=min(255,sh(R_)*b.t[i*3]*127);c[i*4+1]=min(255,sh(G_)*b.t[i*3+1]*127);c[i*4+2]=min(255,sh(B_)*b.t[i*3+2]*127);c[i*4+3]=255}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));g.setAttribute('col',new T.BufferAttribute(c,4,true));g.setIndex(n>65535?new T.Uint32BufferAttribute(b.ix,1):new T.Uint16BufferAttribute(b.ix,1));g.computeBoundingSphere();const me=new T.Mesh(g,mats[b.mt]);me.matrixAutoUpdate=false;group.add(me)}return group}
@@ -351,7 +376,6 @@ function attempt(seed,tryNo,mats){
 
   /* ---- where am I, what is under me, what is in the way */
   const cellOf=(x,z)=>I(floor(x/C),floor(z/C));
-  const uvn=(F,x,z)=>[(x-F.ox)*F.ux+(z-F.oz)*F.uz,(x-F.ox)*F.nx+(z-F.oz)*F.nz];
   function space(x,y,z){const i=floor(x/C),j=floor(z/C);if(!inb(i,j))return -2;const k=I(i,j);if(!solid[k])return cover[k]&&y>H-.12&&y<covH[k]*H-.3?-2:-1;const h=stairOf.get(k),f=max(0,floor((y+.35)/H));if(h)return y<h.h*H+2.42?BID+h.i*16+min(f,h.h):-2;
     if(y>topH(k)*H-.35)return -1;const v=iv.get(K(f,k));if(!v)return -2;if(v.t=='cor')return BID+v.b*16+f;const q=rooms[v.id],n=uvn(q.F,x,z)[1];return n<.03&&n>-q.D?v.id:-2}
   const spaceHouse=p=>{const s=space(p.x,p.y+.1,p.z);return s>=BID?floor((s-BID)/16):s>=0?rooms[s].house:-1};
@@ -372,6 +396,7 @@ function attempt(seed,tryNo,mats){
         if(grp(q)!==grp(s)){const hole=q>=0&&q<BID?rooms[q]:s>=0&&s<BID?rooms[s]:null;
           if(hole){const u=uvn(hole.F,x,z)[0];if(abs(u-1.4)>.48||y-hole.level*H>2.05)return t-.14}
           else{const h=houses[floor((max(q,s)-BID)/16)];if(y<H+.5){const F=frame(h.x,h.z,h.d);if(abs(uvn(F,x,z)[0]-1.4)>.48||y>2.05)return t-.14}else if(y>h.h*H+2||y<h.h*H+.1)return t-.14}}
+        if(q==-1){const l=cols.get(cellOf(x,z));if(l&&l.some(b=>b[5]-b[4]>1.4&&y>b[4]&&y<b[5]+.2&&x>b[0]-.12&&x<b[2]+.12&&z>b[1]-.12&&z<b[3]+.12))return t-.14}
         s=q;const v=y-floor(y/H)*H;
         if(s>=0){const k=cellOf(x,z),h=stairOf.get(k);if(h){const[u,n]=uvn(h.SF,x,z),l=flights(h,u,-n)[0];for(let f=0;f<h.h;f++){const e=f*H+l;if(y<e+.1&&y>e-.32)return t-.14}}else if(v>2.4||v<.1)return t-.14}
         else if(solid[cellOf(x,z)]&&y<topH(cellOf(x,z))*H+.12)return t-.14}return L},

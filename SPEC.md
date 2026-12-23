@@ -46,3 +46,14 @@ API g: stage(q) (0 if not started), setStage(q,n) (journals the line, toasts), h
   npcActive(id), objActive(id), objective() -> {quest,title,text,place}|null, quests(), markers() -> [placeId],
   setPlace(id), onChange(fn), onOpen(fn), onClose(fn), toast(text) }
 UI is DOM inside `root`, styles in rpg.css. The game pauses movement while isOpen().
+
+## greebles.js (greeble agent)
+`export const dress = {wall(c),room(c),corridor(c),stairs(c),alley(c),roof(c)}`; city.js calls each hook once per matching spot while it builds (see `deco` and `stamp` in city.js). Leave a hook out to skip it.
+A part ("greeble") is `{parts:[{mt,p:[x,y,z...],n:[...],u:[...],ix:[...],t?:[r,g,b],glow?}],w,h,d}`: x right, y up, z out of the wall, origin at the centre of its back. mt: 0 wall.webp (repeats), 1 city.webp atlas, 2 trims.webp (repeats sideways), 5 extra.webp, 6 greebles.webp (yours, up to 1024x1024 RGBA). Triangles are counter-clockwise seen from the front; both sides draw.
+`c` always has: F (frame: F.at(u,v,n)), R (seeded random: R(), R.r(a,b), R.i(a,b), R.p(list), R.c(chance)), C, H (cell width and floor height, 2.8), level, stamp(part,{u,v,n,rot,s,t,glow}), stampOn(frame,part,opts), light(u,v,n,[r,g,b],radius,strength), solid(u0,n0,u1,n1,height) for collision.
+- wall: outside wall of one floor, u 0..C, v 0..H, n outward. kind: door, lobby, shop, shutter, vent, meter, mail, window, cage, bump, blank. sign, covered. Doorways are u .85-1.95, v 0-2.2; signs sit at v 2.3-2.95. Windows sit about u .4-2.4, v .6-2.4. Cages and bumps stick out up to .85.
+- room: walls.left/right/back {F,w}, h 2.52, surfaces [{F,w,d,v}] (tabletops: v = up from the top, n = across the depth), ceiling (n = down), kind flat/tea/clinic/shop/workshop, depth 1-2, named. Furniture stands along the back wall; the door is in the front wall; the left wall near the front has the open door leaf.
+- corridor: one inside wall, u 0..C, v 0..h. taken: '', 'window' or 'panel' (something already hangs mid-wall). named lobbies need v .6-2.0 kept free.
+- stairs: back wall of the stairwell above the half landing (v 1.4 and up is visible).
+- alley: ground cell, centre origin; `across` true means walls stand at n = -1.4 and n = +1.4; covered means a ceiling at v 2.8.
+- roof: roof cell, centre origin; free true means nothing stands here; edges [{F}] are parapet inner faces (u 0..C, parapet top at v .85).

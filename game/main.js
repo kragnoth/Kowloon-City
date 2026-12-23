@@ -7,7 +7,7 @@ const $=i=>document.getElementById(i),{sin,cos,PI,abs,min,max,hypot,atan2,exp,fl
 const store={get(k){try{return JSON.parse(localStorage.getItem('walled.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('walled.'+k,JSON.stringify(v))}catch{}}};
 const touch=matchMedia('(pointer:coarse)').matches;$('help').textContent=touch?'Left side: move. Right side: look. Tap a name to talk.':'WASD walk, Shift run, drag to look, E talk or use, J journal, B bag';
 /* ---------- renderer and static materials ---------- */
-const ren=new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});ren.outputColorSpace=T.LinearSRGBColorSpace;ren.setPixelRatio(1);
+const ren=new T.WebGLRenderer({canvas:$('c'),antialias:false,stencil:true,powerPreference:'high-performance'});ren.outputColorSpace=T.LinearSRGBColorSpace;ren.setPixelRatio(1);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.06,130),FOG=new T.Vector3(.150,.125,.215);ren.setClearColor(new T.Color(FOG.x,FOG.y,FOG.z));
 const vs=()=>Array.from({length:8},()=>new T.Vector3());
 const G={uFog:{value:FOG},uFogN:{value:7},uFogF:{value:46},uSnap:{value:new T.Vector2()},uQ:{value:63}},GW={uWet:{value:1},uWp:{value:vs()},uWc:{value:vs()},uT:{value:0}};
@@ -31,6 +31,17 @@ const rain=(()=>{const n=420,p=[],a=[];for(let i=0;i<n;i++){const s=[Math.random
   const m=new T.LineSegments(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:GW.uT,uA:{value:1}},vertexShader:'attribute float e;uniform float uT;varying float v;void main(){vec3 b=vec3(14.,9.,14.);vec3 p=position*b;p.y-=uT*9.;p=mod(p-cameraPosition,b)-b*.5+cameraPosition;p.y+=e*.32;v=e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',fragmentShader:'uniform float uA;varying float v;void main(){gl_FragColor=vec4(.7,.72,.9,.20*uA*v);}'}));m.frustumCulled=false;scene.add(m);return m})();
 const blob=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,3,32,32,31);g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(0,0,64,64);const m=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false});const q=new T.PlaneGeometry(1,1).rotateX(-PI/2);return()=>{const s=new T.Mesh(q,m);s.position.y=.012;s.scale.set(.85,1,.85);return s}})();
 
+// cast shadows: the figure flattened onto the floor, away from the nearest lamp
+const shVS=`#include <common>
+#include <skinning_pars_vertex>
+uniform vec3 uL;uniform float uY;varying float vA;void main(){
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+vec4 w=modelMatrix*vec4(transformed,1.);float h=max(w.y-uY,0.);float up=max(uL.y-w.y,.5);vec2 o=(w.xz-uL.xz)*h/up;float l=length(o),m=1.15*h;if(l>m)o*=m/l;vA=1.-clamp(length(o)/1.9,0.,1.)*.85;gl_Position=projectionMatrix*viewMatrix*vec4(w.x+o.x,uY+.018,w.z+o.y,1.);}`;
+function caster(p){const u={uL:{value:new T.Vector3(0,4,0)},uY:{value:0},uA:{value:0}},m=new T.SkinnedMesh(p.g,new T.ShaderMaterial({uniforms:u,vertexShader:shVS,fragmentShader:'uniform float uA;varying float vA;void main(){gl_FragColor=vec4(.03,.02,.05,uA*vA);}',transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,stencilWrite:true,stencilFunc:T.EqualStencilFunc,stencilRef:0,stencilZPass:T.IncrementStencilOp}));
+  m.frustumCulled=false;m.renderOrder=2;p.root.add(m);p.cast={m,u,upd(dt,on){m.visible=on;if(!on)return;if(m.skeleton!==p.mesh.skeleton)m.bind(p.mesh.skeleton,new T.Matrix4());if(m.geometry!==p.mesh.geometry)m.geometry=p.mesh.geometry;const L=p.u.uLp.value[0],c=p.u.uLc.value[0],s=p.S,st=min(1,(c.x+c.y+c.z)*.55)*max(0,1-hypot(L.x-s.x,L.z-s.z)/6);u.uL.value.lerp(L,1-exp(-dt*6));u.uY.value=s.y||0;u.uA.value+=(st*.62-u.uA.value)*(1-exp(-dt*5))}}}
 /* ---------- state ---------- */
 let city,mats,people,hero,rpg,npcs=[],props=[],homeNpc=new Map(),focus=null,placeId=null,backgr=store.get('bg')||story.backgrounds[0].id,mode,play=false,tab='body',look=store.get('look')||randomLook(),runLock=false,room=-1,mapBase;
 if(look.outerC==null||look.legs==null)look=randomLook();look.sex=Math.round(look.sex);look.build=Math.round(look.build);
@@ -38,7 +49,7 @@ const K={},st={x:0,y:0,id:null},Cm={yaw:0,pitch:.10,dist:2.7,cur:2.7,drag:0};
 const JOB={street:['Water carrier','Rubbish collector','Rent collector','Schoolteacher','Electrician','Postal worker','Seamstress','Porter','Fortune teller','Night watchman','Student','Cook','Locksmith','Nurse'],tea:['Tea house keeper'],clinic:['Dentist','Herbalist'],shop:['Shopkeeper'],workshop:['Metalworker','Tailor']};
 const SAY=['Mind the drip.','Third floor lost its lights again.','The noodles are good today.','You are new on this stair.','Roof is quieter than down here.','Watch your head on the pipes.','Rent is due, friend.','The kettle is always on.'];
 function populate(){for(const n of npcs){scene.remove(n.p.root,n.sh);n.p.dispose()}npcs=[];homeNpc.clear();const R=rng(city.seed+99);
-  const add=(x,z,yaw,job,o={})=>{const l=o.look||randomLook(R),p=people.make(l);p.S.y=o.y||0;p.S.x=x;p.S.z=z;p.S.yaw=yaw;const sh=blob();scene.add(p.root,sh);npcs.push({p,sh,job,say:R.p(SAY),R:rng(npcs.length*77+city.seed+5),room:-1,...o})};
+  const add=(x,z,yaw,job,o={})=>{const l=o.look||randomLook(R),p=people.make(l);p.S.y=o.y||0;p.S.x=x;p.S.z=z;p.S.yaw=yaw;const sh=blob();caster(p);scene.add(p.root,sh);npcs.push({p,sh,job,say:R.p(SAY),R:rng(npcs.length*77+city.seed+5),room:-1,...o})};
   const far=city.open.filter(([x,z])=>hypot((x+.5)*C-city.spawn[0],(z+.5)*C-city.spawn[1])>5);
   for(let i=0;i<20;i++){const c=R.p(far);add((c[0]+.5)*C,(c[1]+.5)*C,R()*6,R.p(JOB.street),{cell:c,walk:.75+R()*.5,wait:R()*3})}
   populate.add=add;
@@ -118,14 +129,14 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;
   const oy=s.y||0;s.y=oy+clamp(s.gy-oy,-3.2*dt-abs(s.gy-oy)*dt*10,3.2*dt+abs(s.gy-oy)*dt*10);const vy=(s.y-oy)/max(dt,1e-4);s.climb=(s.climb||0)+(clamp(vy/.8,-1,1)*(s.spd>.2?1:0)-(s.climb||0))*(1-exp(-dt*8));
   if((strm-=dt)<0){strm=.12;if(city.stream({x:s.x,y:s.gy,z:s.z})!=null||homeNpc.size)neighbours()}
   const mvd=hypot(s.x-px,s.z-pz)/max(dt,1e-4);if(mvd<s.spd*.6)s.spd+=(mvd-s.spd)*(1-exp(-dt*8));
-  const rg=city.space(s.x,s.gy+.1,s.z);if(rg>-2)room=rg;h.update(dt);h.light(city,room);hero.sh.position.set(s.x,s.y+(abs(vy)>.3?.12:.02),s.z);
+  const rg=city.space(s.x,s.gy+.1,s.z);if(rg>-2)room=rg;h.update(dt);h.light(city,room);h.cast.upd(dt,abs(vy)<.3&&mode!='n64');hero.sh.position.set(s.x,s.y+(abs(vy)>.3?.12:.02),s.z);
   // residents wander from cell to cell
   let best=null,bd=1.9;const lvl=v=>abs((v||0)-s.gy)<1.2;for(const n of npcs){const q=n.p.S,dx=s.x-q.x,dz=s.z-q.z,d=hypot(dx,dz),on=!n.id||rpg.npcActive(n.id),vis=on&&d<(n.room<0?32:9)&&(n.room<0||abs((q.y||0)-s.gy)<3.2);n.p.root.visible=n.sh.visible=vis;let w=0;
     q.talk=(q.talk||0)+((talking==n&&rpg.isOpen()?1:0)-(q.talk||0))*(1-exp(-dt*5));if(n.cell){n.wait-=dt;if(talking==n&&rpg.isOpen())n.wait=max(n.wait,1);if(d<1.5&&play){n.wait=max(n.wait,.6)}else if(n.wait<0){if(!n.to){const op=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[n.cell[0]+a,n.cell[1]+b]).filter(([a,b])=>city.cellFree(a,b)),f=op.filter(c=>!n.prev||c[0]!=n.prev[0]||c[1]!=n.prev[1]);const c=n.R.p(f.length?f:op.length?op:[n.cell]);n.prev=n.cell;n.cell=c;n.to=[(c[0]+.5+n.R.r(-.2,.2))*C,(c[1]+.5+n.R.r(-.2,.2))*C]}
         const ex=n.to[0]-q.x,ez=n.to[1]-q.z;if(hypot(ex,ez)<.25){n.to=null;if(n.R.c(.1))n.wait=n.R.r(1.5,6)}else{w=n.walk;turn(n.p,atan2(ex,ez),dt,5)}}}
     q.spd+=(w-q.spd)*(1-exp(-dt*5));if(q.spd<.02&&!w)q.spd=0;q.x+=sin(q.yaw)*q.spd*dt;q.z+=cos(q.yaw)*q.spd*dt;if(n.cell&&q.spd)city.collide(q,.22);
     const a=wrap(atan2(dx,dz)-q.yaw),lk=d<3&&abs(a)<1.7?clamp(a,-1,1):0;q.look+=(lk-q.look)*(1-exp(-dt*4));if(d<1.7&&lvl(q.y)&&abs(a)>.5&&!q.spd)turn(n.p,atan2(dx,dz),dt,3);else if(d>3&&n.home!=null&&abs(wrap(n.home-q.yaw))>.05)turn(n.p,n.home,dt,2);
-    if(vis){n.p.update(dt);n.p.light(city,n.room);n.sh.position.set(q.x,(q.y||0)+.02,q.z);const fc=cos(wrap(atan2(-dx,-dz)-s.yaw)),sc=d-fc*.5-(n.id?.25:0);if(d<2.1&&lvl(q.y)&&n.room==room&&play&&sc<bd){bd=sc;best=n}}else q.t+=dt}
+    if(vis){n.p.update(dt);n.p.light(city,n.room);n.p.cast.upd(dt,d<9&&mode!='n64');n.sh.position.set(q.x,(q.y||0)+.02,q.z);const fc=cos(wrap(atan2(-dx,-dz)-s.yaw)),sc=d-fc*.5-(n.id?.25:0);if(d<2.1&&lvl(q.y)&&n.room==room&&play&&sc<bd){bd=sc;best=n}}else q.t+=dt}
   for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on;if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<bd){bd=sc;best=p}}
   focus=busy()?null:best;if(!rpg.isOpen())talking=null;if(talking)turn(h,atan2(talking.p.S.x-s.x,talking.p.S.z-s.z),dt,6);
   // camera
@@ -159,9 +170,9 @@ function hud(){const s=hero.p.S,x=$('map').getContext('2d'),k=280/9,lv=Math.roun
   if((hud.n=(hud.n||0)+1)%12==0)store.set('pos',{seed:city.seed,x:s.x,z:s.z,y:s.gy,yaw:s.yaw})}
 let last=0;function loop(t){const dt=min(.05,(t-last)/1000||0);last=t;step(dt);ren.render(scene,cam);requestAnimationFrame(loop)}
 try{
-  const[data,wall,cityT,trims,ground,ppl,sign,extra]=await Promise.all([fetch('people.json').then(r=>{if(!r.ok)throw Error('people');return r.json()}),load('wall.webp',1,1),load('city.webp'),load('trims.webp',1),load('ground.webp',1,1),load('people.webp'),signTexture(),load('extra.webp')]);
-  ppl.hero=true;ppl.generateMipmaps=false;TEX.push(sign);mats=[mat(wall),mat(cityT,{cut:1}),mat(trims,{cut:1}),mat(ground,{wet:1}),mat(sign),mat(extra,{cut:1})];people=new People(data,ppl,G);
-  hero={p:people.make(look),sh:blob()};scene.add(hero.p.root,hero.sh);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name});rpg.onClose?.(()=>setTimeout(()=>{if(play)cv.focus()},0));if(rpg.hasGame()&&rpg.load()!==false)started=true;
+  const[data,wall,cityT,trims,ground,ppl,sign,extra,greeb]=await Promise.all([fetch('people.json').then(r=>{if(!r.ok)throw Error('people');return r.json()}),load('wall.webp',1,1),load('city.webp'),load('trims.webp',1),load('ground.webp',1,1),load('people.webp'),signTexture(),load('extra.webp'),load('greebles.webp')]);
+  ppl.hero=true;ppl.generateMipmaps=false;TEX.push(sign);mats=[mat(wall),mat(cityT,{cut:1}),mat(trims,{cut:1}),mat(ground,{wet:1}),mat(sign),mat(extra,{cut:1}),mat(greeb,{cut:1})];people=new People(data,ppl,G);
+  hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name});rpg.onClose?.(()=>setTimeout(()=>{if(play)cv.focus()},0));if(rpg.hasGame()&&rpg.load()!==false)started=true;
   build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';
   if(location.hash=='#test')window.W={rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
 }catch(e){console.error(e);$('msg').style.display='';$('msg').textContent='The city could not start. Check that WebGL is turned on in this browser, then reload.'}

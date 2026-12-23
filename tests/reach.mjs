@@ -3,7 +3,7 @@ import {register} from 'node:module';
 const here=new URL('..',import.meta.url).href;
 register('data:text/javascript,'+encodeURIComponent(`export async function resolve(s,c,n){return s==='three'?{url:'${process.env.THREE||'file://../three_pkg/build/three.module.js'}',shortCircuit:true}:n(s,c)}`));
 const {generate,H}=await import(here+(process.env.SITE||'site')+'/city.js');
-const M=Array(6).fill(null).map(()=>({})),S=+(process.env.STEP||.22),q=v=>Math.round(v/S);let bad=0;
+const M=Array(7).fill(null).map(()=>({})),S=+(process.env.STEP||.22),q=v=>Math.round(v/S);let bad=0;
 for(const seed of (process.argv[2]||'1987,5,4242,77').split(',').map(Number)){const c=generate(seed,M);for(const h of c.houses)for(let f=0;f<=h.h;f++)c.buildLevel(h,f);
  const key=(x,y,z)=>(q(x)*512+q(z))*64+Math.round(y/.7),seen=new Set(),pts=new Map(),st=[[c.spawn[0],0,c.spawn[1]]];seen.add(key(...st[0]));let steep=0;
  while(st.length){const[x,y,z]=st.pop();const cell=Math.floor(x/1)*1000+Math.floor(z/1)+','+Math.round(y/H*2);pts.set(cell,(pts.get(cell)||0)+1);
