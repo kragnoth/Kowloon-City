@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Walled city walkabout</title>
+<meta name="claude:search" content="A retro 3D walkabout through a generated walled city of stacked flats, caged balconies, neon signs and wet alleys, inspired by Kowloon. The player builds a resident with a role-playing style character creator, then explores alleys and ground-floor rooms on foot. Low-poly models with hand-painted textures in the manner of early 2000s console games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6ecdc;--pan:#241a22f2;--hi:#3fd6c4;--rust:#d9603a}*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1c1826;color:var(--ink);font:500 17px/1.35 "Barlow Condensed","Arial Narrow",sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:700}
+button,input,select{font:inherit;color:inherit}button{background:#4a3440;border:0;border-radius:3px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#5d4250}button:focus-visible,input:focus-visible{outline:2px solid var(--hi);outline-offset:2px}button[aria-pressed=true]{background:var(--hi);color:#132321}
+#go{background:var(--rust);color:#1d0d08;font-weight:700;font-size:20px;flex:1}
+#maker{position:fixed;right:0;top:0;bottom:0;width:min(400px,46vw);background:var(--pan);padding:20px 20px 0;display:flex;flex-direction:column;gap:12px}
+#rows{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;margin-right:-10px;padding:2px 10px 12px 2px;scrollbar-width:thin}
+#maker .foot{display:flex;gap:8px;padding:10px 0 18px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;padding:0 6px}
+.r{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:10px}
+.st{display:flex;align-items:center;background:#17111a;border-radius:3px}.st button{width:44px;padding:0;background:none}.st button:hover{background:#4a3440}.st span{flex:1;text-align:center}
+.sw{display:flex;flex-wrap:wrap;gap:4px}.sw button{width:28px;height:28px;min-height:0;padding:0;border:2px solid #0006}.sw button[aria-pressed=true]{outline:3px solid var(--hi);outline-offset:0}
+input[type=range]{width:100%;accent-color:var(--hi);height:32px;margin:0}input[type=text]{width:100%;background:#17111a;border:0;border-radius:3px;height:44px;padding:0 12px;font-size:18px}
+.hud{position:fixed;display:flex;gap:6px;flex-wrap:wrap}#tl{left:16px;top:14px;align-items:flex-start;flex-direction:column;pointer-events:none;text-shadow:0 1px 3px #000}#tr{right:16px;top:14px;justify-content:flex-end}#bl{left:16px;bottom:14px;right:180px;pointer-events:none;text-shadow:0 1px 3px #000}
+.hud button{background:#241a22d9}.hud button[aria-pressed=true]{background:var(--hi)}
+#map{position:fixed;right:16px;bottom:16px;width:140px;height:140px;border-radius:3px;background:#1a141dcc}
+#who{position:fixed;transform:translate(-50%,-100%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000,0 0 2px #000;line-height:1.15;display:none;white-space:nowrap}#who b{display:block;font-size:19px;font-weight:600}#who span{color:#ffd9a0}
+#stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #fff7;display:none;pointer-events:none}#stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fff9}
+#msg{position:fixed;inset:0;display:grid;place-items:center;background:#1c1826;font-size:22px;text-align:center;padding:24px}
+.play #maker,body:not(.play) .hud,body:not(.play) #map{display:none}
+@media(max-width:760px){#maker{left:0;top:42%;width:auto;padding:12px 14px 0;gap:8px}h1{font-size:24px}#maker .foot{padding:6px 0 10px}#map{width:96px;height:96px}#tl{top:118px}#bl{right:130px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<canvas id="c" tabindex="0" aria-label="3D view of the city"></canvas>
+<section id="maker" aria-label="Character creator"><h1>Who lives here?</h1><input id="name" type="text" maxlength="28" aria-label="Name" autocomplete="off">
+<div class="tabs" role="group" aria-label="Section"><button data-t="body">Body</button><button data-t="head">Head</button><button data-t="wear">Clothes</button></div>
+<div id="rows"></div><div class="foot"><button id="rnd">Randomize</button><button id="go">Enter the city</button></div></section>
+<div class="hud" id="tl"><b id="place" style="font-size:22px"></b></div>
+<div class="hud" id="tr"><button data-m="n64">N64</button><button data-m="ps2">PS2</button><button data-m="ps3">PS3</button><button id="run" aria-pressed="false">Run</button><button id="edit">Character</button><button id="newc">New city</button></div>
+<div class="hud" id="bl"><span id="help"></span></div><canvas id="map" width="280" height="280" aria-label="Map"></canvas>
+<div id="who"><b></b><span></span></div><div id="stick"><i></i></div><div id="msg">Stacking the flats…</div>
+<script type="module" src="main.js"></script></body></html>
