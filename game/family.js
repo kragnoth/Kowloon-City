@@ -47,7 +47,7 @@ const pickT=(t,g)=>{if(typeof t=='function')t=t(g);if(Array.isArray(t)){const x=
 const open_=g=>g.stage('farewell')==5,up=g=>g.stage('farewell')==10,left=(g,story)=>String(g.flag('fam_dear')||'').split(',').filter(id=>own(story.npcs,id)&&(!story.npcs[id].if||story.npcs[id].if(g))&&!g.flag('bye_'+id));
 export function library(stories){
   const all={},ids=Object.keys(stories),first=ids[0],items=Object.assign({},...ids.slice().reverse().map(i=>stories[i].items||{}));let last=stories[ids.filter(i=>i!='free').at(-1)];
-  const free=()=>{const s=stories.free||{},a={...WORD.after,...last.after},living={title:a.title,stages:{10:a.line},done:[99]};
+  const free=()=>{const s=stories.free||{},a={...WORD.after,...(last.after||ids.map(i=>stories[i].after).filter(Boolean).at(-1))},living={title:a.title,stages:{10:a.line},done:[99]};
     // without a story of their own, the old neighbours still have a shop and a chair
     const npcs=s.npcs||Object.fromEntries(Object.entries(last.npcs||{}).map(([id,n])=>[id,{name:n.name,job:n.job,look:n.look,place:n.place,slot:n.slot,like:50,shop:n.shop,greet:[{text:g=>g.parent?`You are ${g.parent.name}’s, aren’t you? Sit, sit. I have a story about that kettle.`:'Sit, sit.'}],topics:[{id:'before',label:'The old days',node:'b'}],nodes:{b:{text:g=>g.parent?`${g.parent.name} stood exactly there, asking me questions. I expect I made it all sound harder than it was.`:'It was just like this, with other shoes.'}}}]));
     const q=s.quests&&Object.keys(s.quests).length?s.quests:{living},own_=q===s.quests;
@@ -113,11 +113,11 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
   rpg.onOpen((k,id)=>{if(k=='talk'&&id==story.farewell?.from&&lead()&&g.flag('fam_asked')!==S().day)ask()});
   const guests=()=>(story.farewell?.table||Object.keys(story.npcs||{}).map(npc=>({npc})))
     .filter(t=>own(story.npcs,t.npc)&&(t.if?passes(t):g.like(t.npc)>=55)).map((t,i)=>[t,g.like(t.npc),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,7).map((x,i)=>({...x[0],dish:x[0].dish||DISH[i][0],text:x[0].text||DISH[i][1]})).reverse(); // whoever liked you best comes last
-  function table(){const l=guests(),n=Math.min(mine().dish,l.length);rpg.farewell({stage:'table'});const t=l[n-1],done=n>=l.length;
+  function table(){const l=guests(),n=Math.min(mine().dish,l.length),first=stage()!='table'&&!n;rpg.farewell({stage:'table'});const t=l[n-1],done=n>=l.length;
     const cloth=h('div',{cls:'fam-table','aria-hidden':'true'},h('div',{cls:'seats'},(l.length?l:[null]).map((x,i)=>{const on=i<n,p=h('i',{cls:'plate'}),[a,b]=FOOD[i%FOOD.length];p.style.setProperty('--a',a);p.style.setProperty('--b',b);return h('span',{cls:'seat'+(on||!x?' on':'')+(i==n-1?' now':'')},x&&on&&face(x.npc),p)})));
     const next=()=>{rpg.farewell({dish:n+1});table()};
     page('table','The last evening',l.length?`${n} of ${l.length} at the table`:'',[cloth,h('div',{cls:'fam-say',role:'status'},!l.length?P(F('tableEmpty')):!t?P(story.farewell?.tableEmpty&&l.every(x=>/^(lau|kwok)$/.test(x.npc))?F('tableEmpty'):F('tableIntro')):[h('h3',{text:story.npcs[t.npc].name}),h('p',{cls:'spot',text:say(t.dish)}),P([t.text])].flat())],
-      [done?btn('Clear the plates',()=>{rpg.farewell({stage:'keep'});keep()},'first go'):btn(n?'Who is next?':'Open the door',next,'first go'),n&&!done&&btn('Let everyone in',()=>{rpg.farewell({dish:l.length});table()}),btn('Not tonight',close)])}
+      [done?btn('Clear the plates',()=>{rpg.farewell({stage:'keep'});keep()},'first go'):btn(n?'Who is next?':'Open the door',next,'first go'),n&&!done&&btn('Let everyone in',()=>{rpg.farewell({dish:l.length});table()}),btn('Not tonight',close)]);if(first&&at()=='tea')rpg.stage?.({fx:'table'})}
   function things(){const a=(story.farewell?.keepsakes||[]).filter(k=>(k.item?g.has(k.item):true)&&passes(k)).map(k=>({id:k.id,item:k.item||null,name:k.name||story.items[k.item]?.name||k.id,lines:k.lines.map(say)})),had=new Set(a.map(k=>k.item));
     for(const id of Object.keys(S().items).sort((x,y)=>{const v=i=>story.items[i]?.value||1e6;return v(y)-v(x)}))if(id!='flatkey'&&own(story.items,id)&&!had.has(id)&&a.length<9&&(!(story.items[id].value>0)||a.length<4))a.push({id,item:id,name:story.items[id].name,lines:['It was there on the day things went right.','Somebody gave it to me and would not hear of thanks.','I never found out what it is for. Perhaps you will.']});
     if(a.length<3)a.push({id:'k_kettle',item:null,name:'The kettle with a label on it',lines:['It is the first thing I ever filled here.','Everybody who sat down in this flat was given something from it.','Do not fill it past the line. Nobody knows why.']});return a.slice(0,9)}
@@ -130,7 +130,8 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
   function key(){page('key','The key','',P(F('key')),[btn('Hold it out',()=>{rpg.farewell({stage:'heir'});heir()},'first go'),btn('Not tonight',close)])}
 
   /* ---------- who comes next ---------- */
-  const nextId=()=>own(story.all||{},story.next)?story.next:'free',nextStory=()=>story.all?.[nextId()]||story;
+  // the story it names, or else the first written one this family has not lived yet (so stories.third follows address as soon as story.js has it), or else a quiet life
+  const nextId=()=>{const all=story.all||{};if(story.next!='free'&&own(all,story.next))return story.next;const seen=new Set([S().story,...S().family.map(l=>l.story)]);return Object.keys(all).find(i=>i!='free'&&!seen.has(i))||'free'},nextStory=()=>story.all?.[nextId()]||story;
   function traits(){const s=S().skills,a=Object.keys(SK).filter(k=>s[k].l>=6).map(k=>({skill:k,from:g.name})),t=S().heir?.trait;if(t&&!t.plus&&!a.some(x=>x.skill==t.skill))a.push({skill:t.skill,from:t.from});
     if(a.length)return a;const b=Object.keys(SK).sort((x,y)=>s[y].l+s[y].p-s[x].l-s[x].p)[0];return[{skill:b,plus:true,from:g.name}]}
   const parentLook=()=>({...cleanLook(look()),...(S().hair0!=null?{hairC0:S().hair0}:{})});

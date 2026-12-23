@@ -7,7 +7,7 @@ def boot(pg):
 def life(pg,use,end):
     pg.evaluate("e=>W.family.jump('ended',{end:e})",end) if end else pg.evaluate("W.family.jump('ended')")
     pg.evaluate("W.rpg.openTab('family')");go=lambda:use(pg,'.go')
-    go();go();use(pg,'.fam-foot button:nth-child(2)')
+    go();go();use(pg,'.fam-foot button:nth-child(2)');pg.wait_for_timeout(400);pg.evaluate('for(let i=0;i<14;i++)W.step(.033);W.stage.skip();W.step(.033)');pg.wait_for_timeout(200) # the staged table, skipped
     while pg.evaluate("document.querySelector('.fam-foot .go').textContent")!='Clear the plates':go()
     go()
     boot(pg);assert pg.evaluate("W.family.stage()")=='keep';pg.evaluate("W.enter();W.rpg.openTab('family')");go()

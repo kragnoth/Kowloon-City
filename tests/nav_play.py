@@ -20,14 +20,18 @@ def f(pg):
         pg.keyboard.press('e');who=r[3:];a0=pg.evaluate('W.aims()[0]?.key+W.aims().length')
         for k in range(30):
             if not pg.evaluate("W.rpg.isOpen()"):break
+            for _ in range(40):
+                if not pg.evaluate('W.stage.on'):break
+                pg.evaluate('W.step(.033)') or pg.wait_for_timeout(40);SEEN.add(who);pg.evaluate('W.stage.skip()')
             # prefer replies that move things on; then the first fresh topic that matters
             c=pg.evaluate("""([who,used])=>{const w=W.rpg.el(),q=[...w.querySelectorAll('.rpg-replies button:not(:disabled)')].filter(b=>b.offsetParent),pref=/sell the well|Sleep until|The meeting|Call the vote|Speak from|offer|contract|Speak|sale|sell|Goldwell plan|Close the meeting|Which is it|follow the pipe|go down|where he wrote|book|weeks|Listen|Lift|Look|pump|repair|ring the bell|call|Call|Why|Yes|read|Read/;
               const t=[...w.querySelectorAll('.rpg-topics button:not(:disabled)')].filter(b=>b.offsetParent);let l=q.length?q:t;l=l.filter(b=>(!used.includes(b.textContent)||/The meeting/.test(b.textContent)&&used.at(-1)!=b.textContent)&&!/Persuade|Buy and sell/.test(b.textContent));if(!l.length)return null;const b=l.find(b=>/sell|Goldwell offer|the truck/i.test(b.textContent))||l.find(b=>pref.test(b.textContent))||l[0];return[b.dataset.n,b.textContent]}""",[who,USED.setdefault(who+str(leg) if who in('ng','@bed') or leg>9 else who,[])])
             if not c:break
             PATH_.append(c[1]);USED[who+str(leg) if who in('ng','@bed') or leg>9 else who].append(c[1]);pg.keyboard.press(c[0]);n+=1
             if pg.evaluate("W.rpg.g.stage('water')")!=st[0] or pg.evaluate('W.aims()[0]?.key+W.aims().length')!=a0:break
-        if pg.evaluate('W.rpg.isOpen()'):pg.keyboard.press('Escape')
+        for _ in range(4):
+            if pg.evaluate('W.rpg.isOpen()'):pg.wait_for_timeout(300);pg.keyboard.press('Escape')
         pg.evaluate('W.step(.033)')
         if pg.evaluate("W.rpg.g.stage('water')")>=100:print('quest finished, now following',pg.evaluate("document.querySelector('#track .q').textContent"));break
-USED={};PATH_=[]
+SEEN=set();USED={};PATH_=[]
 session(f,900,540)

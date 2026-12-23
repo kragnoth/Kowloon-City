@@ -56,7 +56,10 @@ body.play:has(.ix-say:not([hidden])) #low{margin-bottom:9.6rem}body:has(#maker):
 .touch #stick{display:block}.touch kbd{display:none}
 .touch #low{left:auto;right:var(--r);transform:none;align-items:flex-end;max-width:calc(100vw - 2rem - 140px)}.touch #mini{bottom:auto;top:calc(var(--t) + 54px);width:7.5rem;height:7.5rem}.touch #prompt{background:var(--rust);color:#1d0d08;min-height:4.6rem;padding:.6rem 1.2rem}.touch #prompt small{color:inherit}.touch #prompt b{font-size:1.35rem}
 
+/* the bucket's countdown keeps out of the way of the messages */
+.ix-bucket{left:auto!important;right:var(--r)!important;top:calc(var(--t) + 3.6rem)!important;transform:none!important}.touch .ix-bucket{top:calc(var(--t) + 11.6rem)!important}body:not(.touch):has(.ix-bucket:not([hidden])) .rpg-toasts{top:calc(var(--t) + 8rem)}
 /* ---------- windows ---------- */
+.rpg-layer.staged{visibility:hidden}
 .rpg-layer{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:1.2rem;background:linear-gradient(#17111a00 45%,#17111a99)}
 .rpg-layer.menu,.rpg-layer.sure{align-items:center;background:#17111ab8}.rpg-layer.pick{align-items:flex-start;justify-content:flex-start;padding:var(--t) var(--l);background:#17111a66}
 .rpg-win{width:min(62rem,100%);height:min(22rem,54vh);display:flex;flex-direction:column;background:var(--pan);box-shadow:0 14px 40px #0009;outline:none;padding-top:12px;position:relative}

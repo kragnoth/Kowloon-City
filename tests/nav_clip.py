@@ -1,0 +1,6 @@
+# opens every conversation, picks every topic, and measures whether words are ever covered
+from navlib import *
+def f(pg):
+    J=pg.evaluate;J("W.setMode('ps2');W.tab('past');W.enter();document.getElementById('introgo').click()");J(STEP,2)
+    print(J("""()=>{const bad=[];let n=0;W.stage.play=()=>false;const g=W.rpg.g;for(const st of[10,50,70]){g.setStage('water',st);g.setStage('nine',10);g.setStage('lights',10);for(const id of Object.keys(W.story.npcs)){if(!W.rpg.npcActive(id))continue;for(let t=0;t<12;t++){W.rpg.close();if(!W.rpg.talk(id))break;const b=[...document.querySelectorAll('.rpg-topics button')][t];if(!b||/Buy|Persuade/.test(b.textContent))break;b.click();n++;const win=W.rpg.el(),log=win.querySelector('.rpg-log'),last=log.lastElementChild,over=last.getBoundingClientRect().bottom-log.getBoundingClientRect().bottom,first=[...win.querySelectorAll('.rpg-replies:not([hidden]) button')][0]?.textContent||'';const top=last.getBoundingClientRect().top-log.getBoundingClientRect().top;if(over>14&&!/Read on/.test(first)||top<-40&&!/Go on|Read/.test(first)||win.getBoundingClientRect().top<0)bad.push([id,b.textContent,Math.round(over),Math.round(top),first])}}}W.rpg.close();return[n,bad.slice(0,12),bad.length]}"""))
+for w,h,t in((1200,720,False),(390,780,True),(900,500,False)):session(f,w,h,touch=t)

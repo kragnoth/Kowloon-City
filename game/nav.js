@@ -23,11 +23,28 @@ export const AIM={
   cert:{10:'siulan',20:g=>open('fung',g.flag('sawcert')&&!g.flag('certletter')&&'szeto')},
   letters:{10:'cheung',20:'szeto',30:g=>g.flag('foundson')?'szeto':['bing','cheung']},
   fund:{10:'lo',20:()=>['lau','leung'],30:g=>open(!g.flag('c_lau')&&'lau',!g.flag('c_leung')&&'leung')},
-  lights:{10:'@fusebox',20:g=>g.has('fusewire')?['@fusebox','tsang']:['tsang','wan']},
+  lights:{10:'@fusebox',20:g=>g.has('fusewire')?['@fusebox','tsang']:['tsang','$wan']},
   // the second story
-  ad_address:{10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)&&g.flag('t_ad_'+v)!==g.day))},
+  ad_address:{60:g=>g.day<(g.flag('ad_decday')||0)?'!@bed':'!kayan',10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)&&g.flag('t_ad_'+v)!==g.day))},
   ad_parcel:{10:['yip','bing','cheung'],20:'kayan'},
   ad_rail:{10:['ming','boyi'],20:'mok'}};
+
+// Is there anything to be done about this quest here and now? The story's own conditions are asked, so an errand that is over
+// stops being a target by itself. h: a person ({topics,nodes}) or a thing ({start,node,nodes}).
+// Returns 2 if it can still move the quest, 1 if there is only talk about it, 0 if it has nothing to do with it.
+export function concerns(h,quest,g,fresh=()=>true){const says=f=>typeof f=='function'&&new RegExp(`['"]${quest}['"]`).test(String(f)),ok=f=>{if(typeof f!='function')return true;try{return!!f(g)}catch{return false}};let best=0;
+  let gate=false;const walk=(n,seen)=>{const o=typeof n=='string'?h.nodes?.[n]:n;if(!o||seen.has(o)||seen.size>14)return 0;seen.add(o);const moves=f=>typeof f=='function'&&(gate||says(f));let r=moves(o.do)?2:0;for(const p of o.options||[]){if(!ok(p.if))continue;if(moves(p.do))r=2;else if(says(p.if))r=max(r,1);for(const t of[p.to,p.fail])if(t!=null)r=max(r,walk(t,seen))}return r};
+  if(h.topics)for(const t of h.topics){if(!ok(t.if)||!fresh(t))continue;gate=says(t.if);best=max(best,walk(t.node,new Set()),gate?1:0)}
+  else{let s=h.start;if(typeof s=='function')try{s=s(g)}catch{s=null}best=walk(h.nodes?s||'start':h.node,new Set())}return best}
+// the people and things a quest step is about. The main quests are steered by hand, stage by stage; the rest steer themselves.
+export function targetsOf(story,q,{g,heard,unheard,here}){const pick=AIM[q.id]?.[q.stage]??story.quests[q.id].aim?.[q.stage];let l=[];try{l=[].concat((typeof pick=='function'?pick(g,heard,story):pick)||[]).filter(Boolean)}catch(e){console.error(e)}
+  if(/^(water|ad_address|farewell)$/.test(q.id))return l;
+  const thing=k=>k[0]=='@',id=k=>k.replace(/^@/,''),val=(k,isNew,G=g)=>{const h=thing(k)?story.objects[id(k)]:story.npcs[k];return h&&here(k)?concerns(h,q.id,G,isNew&&!thing(k)?t=>unheard(k,t):undefined):0};
+  const all=[...Object.keys(story.npcs),...Object.keys(story.objects).map(o=>'@'+o)],shop=l.filter(k=>k[0]=='$').map(k=>k.slice(1));l=l.filter(k=>k[0]!='$');
+  const morrow=Object.create(g,{day:{get:()=>g.day+1}}),bed=Object.keys(story.objects).find(o=>story.objects[o].look=='bed');
+  for(const[list,isNew,least]of[[l,true,1],[all,true,2],[l,false,2],[all,false,2],0,[l,false,1],[all,false,1]].map(x=>x||[])){
+    if(!list){if(bed&&!shop.length&&all.some(k=>val(k,false,morrow)>1))return['@'+bed];continue} // nothing left to do today
+    const got=list.filter(k=>val(k,isNew)>=least);if(got.length)return[...new Set([...got,...shop])]}return shop.length?shop:l}
 
 /* ---------- the graph ---------- */
 export function planner(city){

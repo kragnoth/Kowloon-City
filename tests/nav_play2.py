@@ -10,7 +10,7 @@ def boot(pg):
 def life(pg,use,end):
     pg.evaluate("e=>W.family.jump('ended',{end:e})",end) if end else pg.evaluate("W.family.jump('ended')")
     pg.evaluate("W.rpg.openTab('family')");go=lambda:use(pg,'.go')
-    go();go();go()
+    go();go();use(pg,'.fam-foot button:nth-child(2)');pg.wait_for_timeout(300);pg.evaluate('for(let i=0;i<14;i++)W.step(.033);W.stage.skip();W.step(.033)');pg.wait_for_timeout(200)
     while pg.evaluate("document.querySelector('.fam-foot .go').textContent")!='Clear the plates':go()
     go()
     boot(pg);assert pg.evaluate("W.family.stage()")=='keep';pg.evaluate("W.enter();W.rpg.openTab('family')");go()
@@ -23,13 +23,16 @@ def f(pg):
     for _ in range(4):pg.click('#go')
     pg.click('#introgo');J(STEP,3);life(pg,lambda pg,s:pg.locator(s).first.click(),110);print('second life:',J("[W.rpg.state.gen,W.rpg.state.story,W.rpg.objective()?.title,W.look().name]"))
     J("window.EV=20;window.LOG=[]");used={}
-    for leg in range(24):
+    for leg in range(30):
         r=pg.evaluate(WALK,9000);o=J("(()=>{const o=W.rpg.objective();return[o?.quest,o&&W.rpg.g.stage(o.quest)]})()");log=J("(()=>{const l=LOG.filter((x,i,a)=>!i||x.replace(/ \\d+ m$/,'')!=a[i-1].replace(/ \\d+ m$/,''));LOG=[];return l})()")
         print(leg,o,r,'|',' > '.join(log)[:200])
         if not r.startswith('at'):break
         a0=J("W.aims().map(a=>a.key).join()");pg.keyboard.press('e');who=r[3:];said=[]
         for k in range(20):
             if not J("W.rpg.isOpen()"):break
+            for _ in range(40):
+                if not J('W.stage.on'):break
+                J('W.step(.033)');pg.wait_for_timeout(40);SEEN.add(who);J('W.stage.skip()')
             c=pg.evaluate("""([who,used])=>{const w=W.rpg.el(),n=W.story.npcs[who],q=[...w.querySelectorAll('.rpg-replies button:not(:disabled)')],qk=new Set((n?.topics||[]).filter(t=>t.q).map(t=>t.id));if(q.length){const l=q.filter(b=>!/Not yet|think about|come back|never mind|^.What do I still need|^.Wait/i.test(b.textContent)&&!used.includes(b.textContent)),b=q.find(b=>/^.Write/.test(b.textContent))||l[0]||q.at(-1);return[b.dataset.n,b.textContent]}
               const t=[...w.querySelectorAll('.rpg-topics button:not(:disabled)')].filter(b=>!/Persuade|Buy and sell/.test(b.textContent)),l=[...t.filter(b=>qk.has(b.dataset.k)&&used.filter(x=>x==b.textContent).length<3),...t.filter(b=>!qk.has(b.dataset.k)&&!used.includes(b.textContent))];return l.length?[l[0].dataset.n,l[0].textContent,l[0].dataset.k]:null}""",[who,used.setdefault(who,[])])
             if not c:break
@@ -38,7 +41,9 @@ def f(pg):
             else:pg.locator(f'[data-k="{c[2]}"]').click()
             if J("W.rpg.g.stage('ad_address')")>=100 or J("W.aims().map(a=>a.key).join()")!=a0:break
         print('      said',' / '.join(said)[:420])
-        if J('W.rpg.isOpen()'):pg.keyboard.press('Escape')
+        for _ in range(4):
+            if J('W.rpg.isOpen()'):pg.wait_for_timeout(300);pg.keyboard.press('Escape')
         J('W.step(.033)')
         if J("W.rpg.g.stage('ad_address')")>=100:J("W.hud()");print('second story finished:',J("[W.rpg.g.stage('ad_address'),document.querySelector('#track .q').textContent]"));break
+SEEN=set()
 session(f,900,540)

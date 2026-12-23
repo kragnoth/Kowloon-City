@@ -69,7 +69,7 @@ Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design:
 **farewell** (first story): `ask:P, notice:P, tableIntro:P, tableEmpty:P, table:[{npc,dish,text:T,if?}], keepsakes:[{id,item?,name,if?,lines:[3 strings]}], key:P, later:{child:P,sibling:P,ward:P}, remembered:[{id,if?,text}], fates:{npc:[{if?,id:'stayed|upstairs|away|handed',text}]}, facts:g=>plain JSON`.
 - Nothing starts until the player says yes to `ask`. A guest without `if` comes at a liking of 55 or more. Lau always comes.
 - 1 to 3 keepsakes; the player picks one of three lines for each.
-- `facts`: end, told, letters, cert, nine, kite, fund, lights, ballet (stages), exposed, organ, line, better, bucket.
+- `facts`: bucketWho, bucketWhoName, wore, stopped, chess, end, told, letters, cert, nine, kite, fund, lights, ballet (stages), exposed, organ, line, better, bucket.
 
 **Read by the second story, always with a fallback:** `g.parent.{name,end,facts}`, `g.heir`, `g.fate(id)`, `g.keepsake(item or keepsake id)`.
 **Carried over:** flags `home_*` (upgrades; `home_sign` is the door sign), `carryFlags`, money, ordinary items, flatkey. Same npc id = same person; `childOf:'lau'` = that person's successor.
@@ -81,12 +81,12 @@ Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design:
 **Shifts and meals:** two paid shifts a day, a third after a meal (flags shiftday, shifts, fed). Being poor never costs anything else.
 **Test:** `node tests/story_check.mjs [size]` plays every story to every ending, also with every check failed and no money at all.
 
-**Last days.** Both stories define a quest `farewell` (stage 10, never done; `rpg.farewell()` starts it). `g.stage('farewell')===10` means that the notice is up.
-- `farewell.visit` = g => npc ids still worth a goodbye, warmest first; empty when all are seen. The quest's `where` and `aim` already use it.
-- Every named person has a topic `goodbye` and sets `bye_<npc>`.
+**Last days.** The quest `farewell` belongs to family.js (5 = notice rolled up, 10 = notice up). Both stories fill its hooks: `farewell.from, place, lead, door, goodbye:{npcId:T}`. After the goodbye (`bye_<npc>`) each person has one more line of their own.
 - Residents: `small.leavingHello` (first words) and `small.leaving` (talk), to use while the notice is up. Some rumours only pass then.
+**Which life.** Ending numbers repeat between stories, so never read `g.parent.end` without checking `g.parent.story`. story2.js looks up the first life through `g.family` (if the engine offers it) or through `facts.tap`, which each farewell hands on.
+**Heirlooms.** A keepsake keeps its id when it is passed on. If `g.keepsakes` ([{id,item,by,line}]) exists, each reason quotes what the owners before said.
 **Nights and clocks.** Life one: `pumpday` (six days, then `pumpstop`), `meetday`, `danceday`, `postday`, `ordday`. Life two: `ad_due` (five days, then `ad_late`), `ad_decday`, `ad_fongday`. Running out costs a story, never the ending. New stages: ballet 25, letters 35, ad_address 60. Quest `stages` may be functions, so the days left show in the journal.
 **Aims.** A quest may carry `aim:{stage: npc | [npc] | g=>[npc]}`.
-**Scenes.** A node may carry `stage:{fx?,actor?,clip?,shot?,secs?,cap?,once?}` (shape: site/stage.js). The text always stands alone. Used: jet (mok/dance), plate (yip/garlic), kite (kayan/kiteback), tap (ng/e100, ng/e110). Asked for, not built yet: meeting (ng/floor), letter (cheung/real), son (cheung/real4), bell (kayan/ring), dark (kayan/e110 in life two).
+**Scenes.** A node may carry `stage:{fx?,actor?,clip?,shot?,secs?,cap?,once?}` (shape: site/stage.js). The text always stands alone. Used: jet (mok/dance), plate (yip/garlic), kite (kayan/kiteback), tap (me/kettle). With their own shots and captions, and room for a ready scene of the same name: meeting (ng/floor), letter (cheung/real), son (cheung/real4), bell (kayan/ring), dark (kayan/e110 in life two).
 **Buckets.** `facts.wore` lists who wore one, taken from `bucketday_<npc>`.
 `g.hour` is optional everywhere.

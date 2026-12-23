@@ -3,7 +3,7 @@ import {generate,signTexture,SIGNS,C,H,N,BID,rng} from './city.js';
 import * as folk from './people.js';
 const {People,OPT,UI_EXTRA,randomLook,randomName,heirLook}=folk;
 import {createRPG,placeName,focusMove} from './rpg.js';
-import {planner,Trail,drawMap,AIM,floorName} from './nav.js';
+import {planner,Trail,drawMap,targetsOf,floorName} from './nav.js';
 import {Control,DEFAULTS} from './control.js';
 import {parts as greebles} from './greebles.js';
 import * as tales from './story.js';
@@ -11,6 +11,7 @@ import {library,recover,createFamily} from './family.js';
 const story=library({...(tales.stories||{tap:tales.default}),...(tales.free?{free:tales.free}:{})});
 import {createBag} from './bag.js';
 import {createInteract} from './interact.js';
+import {createStage} from './stage.js';
 const $=i=>document.getElementById(i),{sin,cos,PI,abs,min,max,hypot,atan2,exp,floor,round,sign}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const store={raw(k){try{return localStorage.getItem('walled.'+k)}catch{return null}},get(k){try{return JSON.parse(localStorage.getItem('walled.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('walled.'+k,JSON.stringify(v))}catch{}}};
 const touch=matchMedia('(pointer:coarse)').matches;document.body.classList.toggle('touch',touch);
@@ -160,6 +161,7 @@ function holdMouse(){if(ctl.locked&&asking())letGo();else if(again&&!held&&!busy
 // gamepad: in the city it walks, in a window it moves the focus
 const PB=[];let padHold=0,padDir='';
 function pad(dt){const p=[...(navigator.getGamepads?.()||[])].find(p=>p&&p.connected&&p.buttons.length>9);if(!p)return null;const was=PB.slice(),b=p.buttons.map(b=>b.pressed||b.value>.5);b.forEach((v,i)=>PB[i]=v);const hit=i=>b[i]&&!was[i],dz=v=>abs(v||0)<.18?0:v,[lx,ly,rx,ry]=[0,1,2,3].map(i=>dz(p.axes[i]));if(b.some(Boolean)||lx||ly||rx||ry)setDev('pad');
+  if(stage?.on){if([0,1,2,3,9].some(hit))stage.skip();return null}
   const way=b[12]||ly<-.5?'up':b[13]||ly>.5?'down':b[14]||lx<-.5?'left':b[15]||lx>.5?'right':'';
   if(bag.isOpen()){if(way!=padDir){padDir=way;padHold=.32;if(way)bag.nav(way)}else if(way&&(padHold-=dt)<0){padHold=.1;bag.nav(way)}if(hit(0))bag.nav('a');else if(hit(1)||hit(9))bag.nav('b');else if(hit(2))bag.nav('x');else if(hit(3))bag.nav('y');else if((hit(4)||hit(5))&&!document.querySelector('.wc-win.trade')){bag.close();rpg.openTab(hit(4)?'map':'you')}return null}
   if(ix.isOpen()){const key=k=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));if(way!=padDir){padDir=way;if(way)key('Arrow'+way[0].toUpperCase()+way.slice(1))}if(hit(0)||hit(7))key('Enter');else if(hit(1))key('Escape');return null}
@@ -181,7 +183,7 @@ addEventListener('resize',size);
 /* ---------- loop ---------- */
 const o=new T.Vector3(),dir=new T.Vector3(),ct=new T.Vector3(),cp=new T.Vector3();let near8=0,strm=0,pick8=0;
 export function use(f=focus){if(!f||busy())return;pend.act=1;auto=null;for(const k in K)K[k]=0;if(f.id&&f.p)rpg.talk(f.id);else if(f.p)rpg.talkResident({name:f.p.look.name,job:f.job,say:f.say});else rpg.examine(f.id);talking=f.p?f:null;if(f.p)hintDone('talk')}
-let talking=null,bag,ix,cut=true,other=null,around=0;$('prompt').onclick=()=>use();
+let talking=null,bag,ix,stage=null,cut=true,other=null,around=0;$('prompt').onclick=()=>use();
 function turn(p,t,dt,k=9){const d=wrap(t-p.S.yaw),r=clamp(d*k,-5.5,5.5)*dt;p.S.yaw=wrap(p.S.yaw+(abs(r)>abs(d)?d:r));p.S.turn+=(clamp(d*2,-1,1)-p.S.turn)*(1-exp(-dt*7))}
 // phones draw the small dressing only in the blocks around you
 let trim=null;function thin(s){if(trim?.city!=city){trim={city,l:city.group.children.filter(m=>m.isMesh&&m.material==mats[6]).map(m=>{m.geometry.computeBoundingBox();return[m,m.geometry.boundingBox]})}}for(const[m,b]of trim.l)m.visible=hypot(max(b.min.x-s.x,0,s.x-b.max.x),max(b.min.z-s.z,0,s.z-b.max.z))<13}
@@ -196,18 +198,19 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
   const rg=city.space(s.x,s.gy+.1,s.z);if(rg>-2)room=rg;h.update(dt);h.light(city,room);h.cast.upd(dt,abs(vy)<.3&&mode!='n64');hero.sh.position.set(s.x,s.y+(abs(vy)>.3?.12:.02),s.z);
   // residents wander from cell to cell
   let best=null;const cand=[];const lvl=v=>abs((v||0)-s.gy)<1.2;for(const n of npcs){const q=n.p.S,dx=s.x-q.x,dz=s.z-q.z,d=hypot(dx,dz),on=!n.id||rpg.npcActive(n.id),vis=on&&d<(n.room<0?small?20:32:9)&&(n.room<0||abs((q.y||0)-s.gy)<3.2);n.p.root.visible=n.sh.visible=vis;let w=0;
-    q.talk=(q.talk||0)+((talking==n&&rpg.isOpen()?1:0)-(q.talk||0))*(1-exp(-dt*5));if(n.cell){n.wait-=dt;if(talking==n&&rpg.isOpen())n.wait=max(n.wait,1);if(d<1.5&&play){n.wait=max(n.wait,.6)}else if(n.wait<0){if(!n.to){const op=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[n.cell[0]+a,n.cell[1]+b]).filter(([a,b])=>city.cellFree(a,b)),f=op.filter(c=>!n.prev||c[0]!=n.prev[0]||c[1]!=n.prev[1]);const c=n.R.p(f.length?f:op.length?op:[n.cell]);n.prev=n.cell;n.cell=c;n.to=[(c[0]+.5+n.R.r(-.2,.2))*C,(c[1]+.5+n.R.r(-.2,.2))*C]}
+    q.talk=(q.talk||0)+((talking==n&&rpg.isOpen()&&!stage?.on?1:0)-(q.talk||0))*(1-exp(-dt*5));if(n.cell){n.wait-=dt;if(talking==n&&rpg.isOpen())n.wait=max(n.wait,1);if(d<1.5&&play){n.wait=max(n.wait,.6)}else if(n.wait<0){if(!n.to){const op=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[n.cell[0]+a,n.cell[1]+b]).filter(([a,b])=>city.cellFree(a,b)),f=op.filter(c=>!n.prev||c[0]!=n.prev[0]||c[1]!=n.prev[1]);const c=n.R.p(f.length?f:op.length?op:[n.cell]);n.prev=n.cell;n.cell=c;n.to=[(c[0]+.5+n.R.r(-.2,.2))*C,(c[1]+.5+n.R.r(-.2,.2))*C]}
         const ex=n.to[0]-q.x,ez=n.to[1]-q.z;if(hypot(ex,ez)<.25){n.to=null;if(n.R.c(.1))n.wait=n.R.r(1.5,6)}else{w=n.walk;turn(n.p,atan2(ex,ez),dt,5)}}}
     q.spd+=(w-q.spd)*(1-exp(-dt*5));if(q.spd<.02&&!w)q.spd=0;q.x+=sin(q.yaw)*q.spd*dt;q.z+=cos(q.yaw)*q.spd*dt;if(n.cell&&q.spd)city.collide(q,.22);
-    const a=wrap(atan2(dx,dz)-q.yaw),lk=d<3&&abs(a)<1.7?clamp(a,-1,1):0;q.look+=(lk-q.look)*(1-exp(-dt*4));if(n.clip){const go=vis&&!(talking==n&&rpg.isOpen());if(go!=!!n.dance){n.dance=go;n.p.play?.(go?n.clip:null,true)}}if(d<1.7&&lvl(q.y)&&abs(a)>.5&&!q.spd&&!n.dance)turn(n.p,atan2(dx,dz),dt,3);else if(d>3&&n.home!=null&&abs(wrap(n.home-q.yaw))>.05)turn(n.p,n.home,dt,2);
+    const a=wrap(atan2(dx,dz)-q.yaw),lk=d<3&&abs(a)<1.7?clamp(a,-1,1):0;q.look+=(lk-q.look)*(1-exp(-dt*4));if(n.clip&&!stage?.on){const go=vis&&!(talking==n&&rpg.isOpen());if(go!=!!n.dance){n.dance=go;n.p.play?.(go?n.clip:null,true)}}if(d<1.7&&lvl(q.y)&&abs(a)>.5&&!q.spd&&!n.dance&&!stage?.on)turn(n.p,atan2(dx,dz),dt,3);else if(d>3&&n.home!=null&&!stage?.on&&abs(wrap(n.home-q.yaw))>.05)turn(n.p,n.home,dt,2);
     if(vis){n.p.update(dt);n.p.light(city,n.room);n.p.cast.upd(dt,d<(small?4.5:9)&&mode!='n64');n.sh.position.set(q.x,(q.y||0)+.02,q.z);const fc=cos(wrap(atan2(-dx,-dz)-s.yaw)),sc=d-fc*.5-(n.id?.3:.1);if(d<2.1&&lvl(q.y)&&n.room==room&&play&&sc<1.9)cand.push([sc,n])}else q.t+=dt}
-  for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on&&!(play&&room>=0&&hypot(cam.position.x-p.x,cam.position.z-p.z)<.72&&abs(cam.position.y-p.y-p.h*.5)<1);if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<1.9)cand.push([sc,p])}
+  for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on&&!(play&&room>=0&&hypot(cam.position.x-p.x,cam.position.z-p.z)<.72&&abs(cam.position.y-p.y-p.h*.5)<1);if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<1.9&&bag.held()!='bucket')cand.push([sc,p])}
   // the nearest thing you face; the swap key steps through the others within reach
   cand.sort((a,b)=>a[0]-b[0]);{const now=cand.map(c=>c[1]);if(other&&!now.includes(other))other=null;if(input.swap){input.swap=false;if(now.length>1){const i=now.indexOf(other||now[0]);other=now[(i+1)%now.length]}}best=other||now[0]||null;around=now.length}
   {const h=ctl.hit;if(h?.target&&h.reach<2.3&&(ctl.locked||ctl.firstPerson)&&(h.n||h.p)&&!other)best=h.n||h.p}focus=busy()?null:best;if(!rpg.isOpen()&&!bag.isOpen())talking=null;if(talking)turn(h,atan2(talking.p.S.x-s.x,talking.p.S.z-s.z),dt,6);
   /* CAMERA */
   if(play){const tp=talking&&(rpg.isOpen()||bag.isOpen())?talking.p:null,rr=ctl.rig(dt,s,{height:look.height,indoor:room>=0,moving:mv.moving,running:mv.running,partner:tp?{x:tp.S.x,y:tp.S.y||0,z:tp.S.z,h:tp.look.height}:null,first:cut},city);cut=false;h.root.visible=!rr.hideHero;if((pick8-=dt)<0){pick8=.07;ctl.world={hero:s,city,targets};ctl.aim();dot()}}
   else{const hh=look.height,face=tab=='head'&&!shown,wide=innerWidth>760,D=face?(wide?1.15:1):wide?2.55:3.9;Mk.cur+=(D-Mk.cur)*(1-exp(-dt*9));ct.set(s.x,s.y+(face?1.5:.93)*hh,s.z);dir.set(sin(Mk.yaw)*cos(Mk.pitch),sin(Mk.pitch),cos(Mk.yaw)*cos(Mk.pitch));if(shown)Mk.cur=min(Mk.cur,max(.9,city.clear(ct,dir,D)));cam.position.copy(ct).addScaledVector(dir,Mk.cur);cam.lookAt(ct);h.root.visible=true;cut=true;$('dot').hidden=true}
+  if(stage?.on){stage.step(dt);if(stage.on)h.root.visible=stage.heroSeen}
   sky.position.copy(cam.position);
   /* END CAMERA */
   document.body.classList.toggle('busy',busy());
@@ -236,6 +239,8 @@ function act(verb,h){if(verb!='use')return null;if(h.kind=='door')return through
 function takeable(h){if(h.kind!='object')return null;let t=story.objects[h.id]?.take;if(typeof t=='function')try{t=t(rpg.g)}catch{t=null}return typeof t=='string'&&!rpg.g.flag('took_'+h.id)?{id:t,done:()=>rpg.g.setFlag('took_'+h.id)}:null}
 // does anybody else see you? Near enough, turned this way, and nothing in between
 const eyeA=new T.Vector3(),eyeD=new T.Vector3();
+// people on screen with nothing in between, for interact.js
+function inView(){return targets().filter(t=>t.hit.kind=='npc'&&(!t.hit.n.id||rpg.npcActive(t.hit.n.id))).filter(t=>{eyeD.set(t.x,t.y+t.h*.8,t.z);const d=eyeD.distanceTo(cam.position);eyeA.copy(eyeD).project(cam);if(eyeA.z>1||abs(eyeA.x)>1||abs(eyeA.y)>1.2)return false;eyeD.sub(cam.position).normalize();return city.clear(eyeA.copy(cam.position),eyeD,d)>=d-.4}).map(t=>({...t.hit,reach:hypot(t.x-hero.p.S.x,t.z-hero.p.S.z),at:[t.x,t.y+t.h*.8,t.z]}))}
 function witness(h){const s=hero.p.S;for(const n of npcs){if(n==h.n||n.id&&!rpg.npcActive(n.id)||!n.p.root.visible)continue;const q=n.p.S,d=hypot(s.x-q.x,s.z-q.z);if(d>7||abs((q.y||0)-s.gy)>1.5||abs(wrap(atan2(s.x-q.x,s.z-q.z)-q.yaw))>1.15)continue;eyeA.set(q.x,(q.y||0)+1.5,q.z);eyeD.set(s.x-q.x,s.gy-(q.y||0),s.z-q.z).normalize();if(city.clear(eyeA,eyeD,d)>=d-.25)return n}return null}
 // the bucket sits on the head bone, so it nods when they do
 let tin=null,tinM=null;function wear(n,what){const p=n?.p;if(!p)return;if(p.hat3){p.hat3.removeFromParent();p.hat3=null}if(what!='bucket')return;
@@ -258,9 +263,8 @@ function aimPlace(id){const p=city.places[id];if(!p)return null;const q=id=='car
 function aimOne(a){const main=a[0]=='!';if(main)a=a.slice(1);
   if(a[0]=='@'){const p=props.find(p=>p.id==a.slice(1));if(!p||!rpg.objActive(p.id))return null;const pl=city.places[p.q.place];return{key:a,main,obj:p.id,label:p.q.name,verb:p.q.verb||'Look',place:pl.id,x:p.x,y:pl.level*H,z:p.z,top:p.y+p.h}}
   const n=npcs.find(n=>n.id==a);if(!n||!rpg.npcActive(a))return null;return{key:a,main,npc:a,label:n.p.look.name,place:story.npcs[a].place,x:n.p.S.x,y:n.p.S.y||0,z:n.p.S.z,top:(n.p.S.y||0)+1.95*n.p.look.height}}
-// the story may name its own targets (quest.aim[stage]); then the table in nav.js; then whoever is named in the journal line; then the place
-function aimsOf(q){const s=q.stage,d=story.quests[q.id];let a=d.aim?.[s]??AIM[q.id]?.[s];try{if(typeof a=='function')a=a(rpg.g,rpg.heard,story)}catch(e){console.error(e);a=null}
-  let l=[].concat(a||[]).map(aimOne).filter(Boolean);if(!l.length&&q.place){const at=Object.keys(story.npcs).filter(id=>story.npcs[id].place==q.place&&rpg.npcActive(id));l=(at.filter(id=>story.npcs[id].name.split(' ').some(w=>w.length>1&&q.text.includes(w))).concat(at)).slice(0,1).map(aimOne).filter(Boolean);if(!l.length)l=[aimPlace(q.place)].filter(Boolean)}return l}
+// see targetsOf in nav.js; if that finds nobody: whoever is named in the journal line, then the place
+function aimsOf(q){let l=targetsOf(story,q,{g:rpg.g,heard:rpg.heard,unheard:rpg.unheard,here:k=>k[0]=='@'?rpg.objActive(k.slice(1)):rpg.npcActive(k)}).map(aimOne).filter(Boolean);if(!l.length&&q.place){const at=Object.keys(story.npcs).filter(id=>story.npcs[id].place==q.place&&rpg.npcActive(id));l=(at.filter(id=>story.npcs[id].name.split(' ').some(w=>w.length>1&&q.text.includes(w))).concat(at)).slice(0,1).map(aimOne).filter(Boolean);if(!l.length)l=[aimPlace(q.place)].filter(Boolean)}return l}
 function refresh(){if(!city||!nav||!rpg)return;quests_=rpg.quests();for(const q of quests_)if(!q.done)q.aims=aimsOf(q);const f=quests_.find(q=>q.tracked&&!q.done);aims=pin?[pin]:f?.aims||[];const s=(pin?'pin':f?f.id+f.stage:'')+aims.map(a=>a.key);if(s!=sig){sig=s;chosen=null;need=true}
   marked=quests_.filter(q=>!q.done).flatMap(q=>q.aims.map(a=>({...a,main:!pin&&q.tracked,q:q.id})));if(pin)marked.push({...pin,main:true});hud.t=0}
 function setPin(p){pin=p&&{main:true,free:true,top:(p.y||0)+1.4,...p};sig='';refresh();if(p)rpg.toast(`Guiding you to ${pin.label}`)}
@@ -365,9 +369,10 @@ let last=0;function loop(t){const dt=min(.05,(t-last)/1000||0);last=t;step(dt);r
 try{
   const[data,wall,cityT,trims,ground,ppl,sign,extra,greeb]=await Promise.all([fetch('people.json').then(r=>{if(!r.ok)throw Error('people');return r.json()}),load('wall.webp',1,1),load('city.webp'),load('trims.webp',1),load('ground.webp',1,1),load('people.webp'),signTexture(),load('extra.webp'),load('greebles.webp')]);
   ppl.hero=true;ppl.generateMipmaps=false;TEX.push(sign);mats=[mat(wall),mat(cityT,{cut:1}),mat(trims,{cut:1}),mat(ground,{wet:1}),mat(sign),mat(extra,{cut:1}),mat(greeb,{cut:1})];people=new People(data,ppl,G);
-  hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);trail=new Trail(scene);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name,hotkey:e=>{const a=actionOf(e);return a=='menu'?null:a}});bag=createBag({root:$('ui'),rpg,story,save:store});bag.mount($('ui'));ix=createInteract({root:$('ui'),rpg,story,bag,walkTo,act,takeable,wear,seen:witness});
+  hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);trail=new Trail(scene);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name,hotkey:e=>{const a=actionOf(e);return a=='menu'?null:a}});bag=createBag({root:$('ui'),rpg,story,save:store});bag.mount($('ui'));ix=createInteract({root:$('ui'),rpg,story,bag,walkTo,act,takeable,wear,seen:witness,people:inView});
+  stage=createStage({scene,cam,city:()=>city,npcs:()=>npcs,hero:()=>hero,people:()=>people,rpg,settings,story,blob,small,onEnd:()=>{cut=true}});rpg.setStager(stage);
   const hush=()=>{for(const k in K)K[k]=0;auto=null;letGo()};bag.onChange(()=>{if(bag.isOpen()){hush();figure()}});rpg.onOpen(hush);
   rpg.onClose(()=>setTimeout(()=>{if(play)cv.focus({preventScroll:true})},0));rpg.onChange(()=>refresh());menuTabs();family=createFamily({rpg,story,store,look:()=>look,seed:()=>city.seed,people:{heirLook,randomLook},ready:()=>!busy()&&!bag.isOpen(),preview,portrait,onHandover:handed,onNew:newLife});if(rpg.hasGame()&&rpg.load()!==false)started=true;
-  build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';applySettings();family.start();
-  if(location.hash=='#test')window.W={family,store,portrait,look:()=>look,ctl,bag,ix,targets,walkTo,wear,witness,auto:()=>auto,ring,onAct,cut:()=>{cut=true},rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
+  build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';applySettings();if(started)enter();family.start();
+  if(location.hash=='#test')window.W={stage,family,store,portrait,look:()=>look,ctl,bag,ix,targets,walkTo,wear,witness,auto:()=>auto,ring,onAct,cut:()=>{cut=true},rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
 }catch(e){console.error(e);$('msg').style.display='';$('msg').textContent='The city could not start. Check that WebGL is turned on in this browser, then reload.'}

@@ -82,7 +82,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   function batch(f){depth++;try{return f()}finally{depth--;if(!depth){if(dirty)commit();tell()}}}
   // news of a quest goes into the open conversation, or over the city if there is none
   let moved=[],follow=null;
-  function tell(){const l=moved;moved=[];for(const m of l){if(C?.last?.isConnected){C.last.append(h('div',{cls:'rpg-moved'},h('b',{text:`${m.kind}: ${m.title}`}),m.line&&h('span',{text:m.line})));settle()}else toast(`${m.kind}: ${m.title}`,'quest')}
+  function tell(){const l=moved;moved=[];for(const m of l){if(C?.last?.isConnected){C.last.append(h('div',{cls:'rpg-moved'},h('b',{text:`${m.kind}: ${m.title}`}),m.line&&h('span',{text:m.line})));if(!C.paging){settle();pageOn()}}else toast(`${m.kind}: ${m.title}`,'quest')}
     if(follow){const t=follow;follow=null;if(S.track&&Q(t))toast(`Now following: ${Q(t).title}`,'quest')}}
 
   const isDone=id=>!!S.quests[id]&&(Q(id).done||[]).includes(S.quests[id].s);
@@ -110,6 +110,9 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     get bg(){return S.bg},
     // the family, as the story sees it
     get gen(){return S.gen},get heir(){return S.heir},get parent(){return S.family.at(-1)||null},get elder(){return S.family.map(l=>l.name)},
+    // copies, oldest first: a story may read these but never change them. by = the name of whoever kept it, line = why
+    get keepsakes(){return S.keepsakes.map(({id,item,name,by,line})=>({id,item,name,by,line}))},
+    get family(){return S.family.map(({name,story,end,relation,remembered,facts})=>({name,story,end,relation,remembered:[...(remembered||[])],facts:{...facts}}))},
     fate:n=>own(S.world.fates,n)||'',keepsake:k=>S.keepsakes.some(x=>x.item===k||x.id===k),get place(){return place},get day(){return S.day},
     sleep(){S.day++;toast(`You sleep. Day ${S.day} begins.`);commit()}};
 
@@ -169,16 +172,26 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   function settle(){const c=C;if(!c)return;paintLike();if(c.last?.isConnected){c.log.scrollTop=0;fit(c);c.log.scrollTop=c.last.getBoundingClientRect().top-c.log.getBoundingClientRect().top-6;more(c)}}
   // a long answer gets a taller window, and says so if it still runs on
   function fit(c){if(!win||win.classList.contains('menu'))return;win.style.height='';const room=c.log.clientHeight,need=c.last.offsetHeight+10;if(need>room&&room)win.style.height=Math.round(Math.min(win.offsetHeight+need-room,innerHeight*.72))+'px'}
-  function more(c){c.main.classList.toggle('more',c.log.scrollHeight-c.log.scrollTop-c.log.clientHeight>14)} // start of the newest line, not its end
+  function more(c){c.main.classList.toggle('more',!c.paging&&c.log.scrollHeight-c.log.scrollTop-c.log.clientHeight>14)} // start of the newest line, not its end
+  // a staged moment: the window steps aside, still open underneath, and comes back when the scene ends or is skipped
+  let stager=null;function stage(q){if(!stager||!win||!q)return false;const w=win,end=()=>{layer.classList.remove('staged');if(win!==w)return;w.grab=null;settle();(w.querySelector('.rpg-replies:not([hidden]) button:not(:disabled),.rpg-topics button:not(:disabled),.fam-foot button:not(:disabled)')||w).focus({preventScroll:true})};
+    try{if(!pass(q))return false;layer.classList.add('staged');w.grab=()=>stager.skip();if(stager.play(q,end))return true}catch(e){console.error('stage:',e)}end();return false}
   const row=(n,text,hint,on,o={})=>h('button',{type:'button','data-n':n<=9?n:null,'data-k':o.key,cls:o.cls,disabled:o.disabled,'aria-description':o.mark,on},h('b',{'aria-hidden':'true',text:n<=9?n:''}),h('span',{text}),hint&&h('em',{text:hint}));
-  function choose(opts){const c=C,had=win.contains(document.activeElement)?document.activeElement.dataset.k:null;
+  // when the newest words run past the edge of the box, the replies wait behind "Read on"
+  const below=()=>C?.last?.isConnected?C.last.getBoundingClientRect().bottom-C.log.getBoundingClientRect().bottom:0;
+  function pageOn(){const c=C;if(!c||c.paging||below()<=10)return;const kids=[...c.choice.childNodes],hid=c.choice.hidden,ask=win.classList.contains('asking'),off=[...c.side.children].map(b=>b.disabled);c.paging=true;
+    const done=()=>{c.paging=false;if(C!==c)return;c.choice.replaceChildren(...kids);c.choice.hidden=hid;win.classList.toggle('asking',ask);[...c.side.children].forEach((b,i)=>b.disabled=!!off[i]);c.log.scrollTop+=Math.max(0,below()+8);(kids.length?c.choice:c.side).querySelector('button:not(:disabled)')?.focus({preventScroll:true})};
+    const next=()=>{if(C!==c)return;c.log.scrollTop+=Math.min(below()+8,c.log.clientHeight-34);if(below()<=10)last()},last=()=>{b.querySelector('span').textContent='Go on';b.onclick=done};
+    const b=row(1,'Read on','',()=>{});b.onclick=next;[...c.side.children].forEach(x=>x.disabled=true);c.choice.replaceChildren(b);c.choice.hidden=false;win.classList.add('asking');c.log.scrollTop=0;c.log.scrollTop=c.last.getBoundingClientRect().top-c.log.getBoundingClientRect().top-6;
+    if(below()<=10)last();b.focus({preventScroll:true})}
+  function choose(opts){C.paging=false;const c=C,had=win.contains(document.activeElement)?document.activeElement.dataset.k:null;
     if(!opts&&!c.talk)opts=[c.again&&{text:'Look again',run:c.again},{text:'Leave it',run:close}].filter(Boolean);
     c.choice.replaceChildren(...(opts||[]).map((o,i)=>row(i+1,o.text,o.hint,o.run,{disabled:o.disabled})));c.choice.hidden=!opts;
     win.classList.toggle('asking',!!opts);
     if(c.talk){const ts=[...c.topics(),c.shop&&{id:'~shop',label:'Buy and sell',run:trade,cls:'deal'},{id:'~charm',label:'Persuade',run:()=>persuade(true),cls:c.shop?'':'deal'}].filter(Boolean);
       c.side.replaceChildren(...ts.map((t,i)=>row(opts?99:i+1,t.label,'',()=>{c.asked.add(t.id);t.seen?.();t.run()},{key:t.id,disabled:!!opts,mark:t.fresh?.()?'New':null,cls:[t.cls,t.fresh?t.fresh()?'new':'asked':c.asked.has(t.id)&&'asked'].filter(Boolean).join(' ')})))}
     settle();const at=opts?c.choice.querySelector('button:not(:disabled)'):[...c.side.querySelectorAll('button')].find(b=>b.dataset.k==had)||c.side.querySelector('button');
-    (at||win).focus({preventScroll:true});if(!opts)at?.scrollIntoView?.({block:'nearest'})}
+    (at||win).focus({preventScroll:true});if(!opts)at?.scrollIntoView?.({block:'nearest'});pageOn()}
   function runNode(id,said,result){const c=C,n=typeof id=='string'?own(c.nodes,id):id;
     if(!n){if(id!=null)console.warn('no node',id);if(said||result)say(said,'',result);return choose(null)}
     batch(()=>{say(said,safe(n.text,''),result);if(n.do)safe(n.do)});if(C!==c)return;
@@ -187,7 +200,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
         batch(()=>{let ok=true,res;if(o.check){ok=roll(o.check.skill,pc,`${c.key}/${typeof id=='string'?id:''}/${i}`);res={ok,text:`${SK[o.check.skill]} check, ${pc}% chance: ${ok?'you succeed.':'you fail.'}`}}
           if(ok&&o.do)safe(o.do); // with a check, effects belong to success
           const to=ok?o.to:o.fail;if(to!=null)runNode(to,text,res);else if(o.end&&ok&&!res)close();else runNode(null,text,res)})}}});
-    choose(opts.length?opts:null)}
+    choose(opts.length?opts:null);if(n.stage&&C===c)stage(n.stage)}
 
   // each try is worth less than the last, for good
   const worth=(n,a)=>Math.max(0,Math.round(a*.6**n)-(n>3?1:0));
@@ -211,17 +224,18 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     const key='res:'+name,like=()=>own(S.res,name)??50,seed=hash(name),sm=story.small||{};
     const addLike=v=>{S.res[name]=clamp(like()+v,0,100);const ks=Object.keys(S.res);if(ks.length>400){delete S.res[ks[0]];delete S.charm['res:'+ks[0]];delete S.tried['res:'+ks[0]+'/~chat'];delete S.tried['res:'+ks[0]+'/~charm']}commit()};
     const jk=Object.keys(sm.byJob||{}).find(k=>k.toLowerCase()==String(job).toLowerCase()),lines=[...(jk?sm.byJob[jk]:[]),...(jk?[]:sm.any||[])],any=sm.any||[];
-    let nw=0,nc=0,nr=0;
+    let nw=0,nc=0,nr=0,nl=0;const up=g.stage('farewell')==10,bye=up&&sm.leaving||[],byeHello=up&&sm.leavingHello||[]; // the farewell notice is on the wall
     const warm=()=>{if(S.tried[key+'/~chat']!=S.day&&like()<65){S.tried[key+'/~chat']=S.day;addLike(2)}};
     const pick=(l,n)=>l.length?String(safe(l[(seed+S.day+n)%l.length],'')):'';
     const rumours=(story.rumours||[]);
     const topics=()=>{const o=objective(),t=[
+      bye.length&&{id:'leaving',label:'The notice',run:()=>{const x=nl<bye.length?pick(bye,nl++):'I have said all I know how to say about it.';warm();say('The notice',x);choose(null)}},
       {id:'work',label:job?'Your work':'Your day',run:()=>{const said=job?'Your work':'Your day',x=nw<lines.length?pick(lines,nw++):'That is about all there is to tell.';warm();say(said,x);choose(null)}},
       jk&&any.length&&{id:'chat',label:'Life in Kam Shing',run:()=>{const x=nc<any.length?pick(any,nc++):'You know the place as well as I do.';warm();say('Life in Kam Shing',x);choose(null)}},
       {id:'news',label:'Any news?',run:()=>{const l=rumours.filter(pass);let x;if(like()<30)x='Not for you.';else if(nr>=Math.min(l.length,like()>=60?4:2))x=nr?'That is all I have heard.':'Quiet, for once.';else x=String(safe(l[(seed+S.day+nr++)%l.length].text,''));say('Any news?',x);choose(null)}},
       o?.place&&{id:'way',label:`The way to ${o.placeName||o.place}`,run:()=>{const said=`The way to ${o.placeName||o.place}`,p=own(PLACES,o.place);say(said,place==o.place?'You are standing in it.':like()<20?'Find it yourself.':p?p.d:'I could not tell you.');choose(null)}}];return t.filter(Boolean)};
     const was=startTalk({title:name,job,key,like,addLike,topics,nodes:{}});opened(was,'resident',name);if(!C)return true;
-    const v=like();say('',v<30?'What do you want now?':v>=60?`Good to see you again, ${g.name}.`:hello||S.gen>1&&seed%3==0&&`You are ${S.family.at(-1).name}’s, aren’t you? I knew it by the way you take the stairs.`||['Evening.','Mind the wet step.','Yes, neighbour?'][seed%3]);choose(null);return true}
+    const v=like();say('',v<30?'What do you want now?':v>=60?`Good to see you again, ${g.name}.`:byeHello.length?pick(byeHello,0):hello||S.gen>1&&seed%3==0&&`You are ${S.family.at(-1).name}’s, aren’t you? I knew it by the way you take the stairs.`||['Evening.','Mind the wet step.','Yes, neighbour?'][seed%3]);choose(null);return true}
 
   function examine(id){const o=O(id);if(!o||!pass(o))return false;
     const start=()=>o.nodes?safe(o.start,'start')||'start':o.node,nodes=o.nodes||{};
@@ -303,7 +317,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   function handover(p,write){if(!S.started||!own(all,p.story))return false;const old=S,was=story.id;close();quiet=true;depth++;let ok=false;
     try{const n=nextLife(p);S=n;useStory(p.story);if(story.start)story.start(g);if(S.items.flatkey>1)S.items.flatkey=1;const c=clean(JSON.parse(JSON.stringify(S)));if(!c)throw Error('The next life did not come out whole.');S=c;if(write&&write(JSON.parse(JSON.stringify(S)))===false)throw Error('The next life could not be saved.');ok=true}
     catch(e){console.error(e);S=old;useStory(was)}finally{depth--;quiet=false;dirty=false;moved=[];follow=null}emit('change');return ok}
-  return{ended,farewell,handover,clean:r=>clean(r),story,g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,setTrade:f=>{ext=f},panel,track,cycle,h,close,el:()=>win,heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
+  return{ended,farewell,handover,clean:r=>clean(r),story,g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,setTrade:f=>{ext=f},setStager:f=>{stager=f},stage,panel,track,cycle,h,close,el:()=>win,unheard:(n,t)=>says(n,t).some(x=>!own(own(S.asked,n),t.id)?.includes(x)),heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
     npcActive:id=>!!N(id)&&pass(N(id)),objActive:id=>!!O(id)&&pass(O(id)),objective,quests,markers,setPlace(id){if(id!==place){place=id??null;emit('change')}},
     onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),onTab:sub('tab'),toast:t=>toast(t)}
 }
