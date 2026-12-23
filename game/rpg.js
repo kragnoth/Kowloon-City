@@ -25,17 +25,24 @@ export const placeName=id=>own(PLACES,id)?.n||'';
 function h(tag,p={},...kids){const e=document.createElement(tag);for(const k in p){const v=p[k];if(v==null||v===false)continue;
   if(k=='text')e.textContent=v;else if(k=='on')e.addEventListener('click',v);else if(k=='cls')e.className=v;else e.setAttribute(k,v===true?'':v)}
   e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+// move the focus the way a stick or arrow points: the nearest control in that direction
+export function focusMove(root,dir){const f=[...root.querySelectorAll('button,summary,input,select,a[href],[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]')&&(!e.getClientRects||e.getClientRects().length)),a=document.activeElement,i=f.indexOf(a);if(!f.length)return null;
+  const go=e=>{e.focus();e.scrollIntoView?.({block:'nearest',inline:'nearest'});return e};if(i<0)return go(f[0]);
+  if(a.type=='range'&&/left|right/.test(dir)){a.value=+a.value+(dir=='left'?-1:1)*(+a.step||1)*(a.max-a.min>40*(+a.step||1)?5:1);a.dispatchEvent(new Event('input',{bubbles:true}));return a}
+  const r=a.getBoundingClientRect(),v=/up|down/.test(dir),sg=/up|left/.test(dir)?-1:1;let b=null,bs=1e9;for(const e of f){if(e==a)continue;const q=e.getBoundingClientRect(),along=v?(sg>0?q.top-r.bottom:r.top-q.bottom):(sg>0?q.left-r.right:r.left-q.right);if(along<-6)continue;
+    const off=v?Math.max(0,q.left-r.right,r.left-q.right):Math.max(0,q.top-r.bottom,r.top-q.bottom),mid=v?Math.abs((q.left+q.right-r.left-r.right)/2):Math.abs((q.top+q.bottom-r.top-r.bottom)/2),sc=Math.max(0,along)+off*3+mid*.15;if(sc<bs){bs=sc;b=e}}
+  return b?go(b):null}
 const paras=t=>String(t??'').split(/\n+/).filter(s=>s.trim()).map(s=>h('p',{text:s.trim()}));
 
-export function createRPG({story,root,save,playerName,random=Math.random}){
-  const fns={change:new Set,open:new Set,close:new Set},emit=(k,...a)=>{for(const f of[...fns[k]])try{f(...a)}catch(e){console.error(e)}};
+export function createRPG({story,root,save,playerName,random=Math.random,hotkey}){
+  const fns={change:new Set,open:new Set,close:new Set,tab:new Set},emit=(k,...a)=>{for(const f of[...fns[k]])try{f(...a)}catch(e){console.error(e)}};
   const sub=k=>f=>{fns[k].add(f);return()=>fns[k].delete(f)};
   const safe=(f,d,...a)=>{if(typeof f!='function')return f===undefined?d:f;try{return f(g,...a)}catch(e){console.error('story:',e);return d}};
   const pass=x=>!x?.if||!!safe(x.if,false);
   const Q=id=>own(story.quests,id),I=id=>own(story.items,id),N=id=>own(story.npcs,id),O=id=>own(story.objects,id);
 
   // ---- state
-  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},track:null});
+  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},asked:{},track:null});
   let S=fresh(),place=null,depth=0,dirty=false;
   function clean(r){
     if(!r||typeof r!='object'||Array.isArray(r)||!r.started)return null;
@@ -48,10 +55,15 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
     for(const f of['like','res'])for(const[k,v]of Object.entries(obj(r[f])))if(k!='__proto__'&&typeof v=='number')s[f][k]=num(v,50,0,100);
     for(const[k,v]of Object.entries(obj(r.charm)))if(k!='__proto__'&&Array.isArray(v))s.charm[k]=[num(v[0],0),num(v[1],0)];
     for(const[k,v]of Object.entries(obj(r.tried)))if(k!='__proto__')s.tried[k]=num(v,0);
+    for(const[k,v]of Object.entries(obj(r.asked)))if(N(k))for(const[t,l]of Object.entries(obj(v)))if(t!='__proto__'&&Array.isArray(l))(s.asked[k]=s.asked[k]||{})[t]=l.filter(x=>typeof x=='number').slice(-40);
     s.track=typeof r.track=='string'&&s.quests[r.track]?r.track:null;return s}
   const read=()=>{try{let r=save?.get(KEY);if(typeof r=='string')r=JSON.parse(r);return clean(r)}catch{return null}};
   function commit(){if(depth){dirty=true;return}dirty=false;try{save?.set(KEY,JSON.parse(JSON.stringify(S)))}catch(e){console.warn('save failed',e)}emit('change')}
-  function batch(f){depth++;try{return f()}finally{depth--;if(!depth&&dirty)commit()}}
+  function batch(f){depth++;try{return f()}finally{depth--;if(!depth){if(dirty)commit();tell()}}}
+  // news of a quest goes into the open conversation, or over the city if there is none
+  let moved=[],follow=null;
+  function tell(){const l=moved;moved=[];for(const m of l){if(C?.last?.isConnected){C.last.append(h('div',{cls:'rpg-moved'},h('b',{text:`${m.kind}: ${m.title}`}),m.line&&h('span',{text:m.line})));settle()}else toast(`${m.kind}: ${m.title}`,'quest')}
+    if(follow){const t=follow;follow=null;if(S.track&&Q(t))toast(`Now following: ${Q(t).title}`,'quest')}}
 
   const isDone=id=>!!S.quests[id]&&(Q(id).done||[]).includes(S.quests[id].s);
   const active=()=>Object.keys(S.quests).filter(k=>!isDone(k));
@@ -60,8 +72,8 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
     stage:q=>own(S.quests,q)?.s||0,
     setStage(q,n){const d=Q(q);if(!d)return console.warn('no quest',q);const c=own(S.quests,q);if(c&&n<=c.s)return; // the journal only moves forward
       const e=c||(S.quests[q]={s:0,h:[]});e.s=n;e.h.push([n,S.day]);
-      if(isDone(q)){if(S.track==q)S.track=active().pop()||null}else if(!S.track||isDone(S.track))S.track=q;
-      toast(isDone(q)?`Quest complete: ${d.title}`:c?`Journal updated: ${d.title}`:`New quest: ${d.title}`,'quest');commit()},
+      if(isDone(q)){if(S.track==q){S.track=active().pop()||null;follow=S.track}}else if(!S.track||isDone(S.track))S.track=q;
+      moved.push({q,kind:isDone(q)?'Quest complete':c?'Journal updated':'New quest',title:d.title,line:lineOf(q,n)});commit();if(!depth)tell()},
     has:(i,n=1)=>(own(S.items,i)||0)>=n,
     give(i,n=1){if(!I(i))return console.warn('no item',i);if(!(n>=1))return;S.items[i]=(own(S.items,i)||0)+n;toast(`Received ${count(n,I(i).name)}`);commit()},
     take(i,n=1){if(!(n>=1)||!g.has(i,n))return false;if(!(S.items[i]-=n))delete S.items[i];toast(`Removed from your bag: ${count(n,I(i).name)}`);commit();return true},
@@ -92,28 +104,28 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
   function toast(text,kind=''){if(!text)return;const t=h('div',{cls:'rpg-toast '+kind,text});toasts.append(t);while(toasts.children.length>3)toasts.firstChild.remove();setTimeout(()=>t.remove(),kind=='quest'?6000:4200)}
   function meter(label,v,max,text){const cells=h('span',{cls:'rpg-tiles',role:'meter','aria-label':label,'aria-valuemin':0,'aria-valuemax':max,'aria-valuenow':Math.round(v*100)/100,'aria-valuetext':text});
     for(let i=0;i<10;i++){const c=h('i');c.style.setProperty('--f',Math.round(clamp(v/max*10-i,0,1)*100)+'%');cells.append(c)}return cells}
-  function open(kind,title,sub,extra=[]){
+  function open(kind,title,sub,extra=[],cls=''){
     const was=!!win;if(!was)back=document.activeElement;const id='rpg-t'+ ++uid;C=null;
-    const head=h('header',{cls:'rpg-head'},h('div',{cls:'rpg-who'},h('h2',{id,text:title}),sub&&h('span',{text:sub})),h('div',{cls:'rpg-extra'},extra),
+    const menu=kind=='menu',head=h('header',{cls:'rpg-head'},h('div',{cls:'rpg-who'+(menu?' off':'')},h('h2',{id,text:title}),sub&&h('span',{text:sub})),h('div',{cls:'rpg-extra','data-list':menu||null},extra),
       h('button',{cls:'rpg-x',type:'button',on:close,text:kind=='talk'?'Goodbye':kind=='look'?'Leave':'Close'}));
-    win=h('section',{cls:'rpg-win '+kind+(was?'':' enter'),role:'dialog','aria-modal':'true','aria-labelledby':id,tabindex:-1},head);
-    win.kind=kind;layer.replaceChildren(win);layer.hidden=false;return was}
+    win=h('section',{cls:'rpg-win '+kind+(cls?' '+cls:'')+(was?'':' enter'),role:'dialog','aria-modal':'true','aria-labelledby':id,tabindex:-1},head);
+    win.kind=cls||kind;layer.className='rpg-layer '+kind;layer.replaceChildren(win);layer.hidden=false;return was}
   function close(){if(!win)return;win=C=null;layer.hidden=true;layer.replaceChildren();const b=back;back=null;
     const t=b&&b!=document.body&&b.isConnected?b:document.querySelector('canvas[tabindex]');t?.focus({preventScroll:true});emit('close')}
   const opened=(was,...a)=>{if(!was)emit('open',...a);return true};
-  const focusables=()=>[...win.querySelectorAll('button,summary,[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]'));
+  const focusables=()=>[...win.querySelectorAll('button,summary,input,select,[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]'));
 
   addEventListener('keydown',e=>{
-    if(!win||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();const k=e.key,act=document.activeElement;
+    if(!win||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();const k=e.key,act=document.activeElement,hk=hotkey?.(e)??({e:'act',E:'act',j:'journal',J:'journal',b:'bag',B:'bag'})[k];if(win.grab){e.preventDefault();win.grab(e);return}
+    if(win.mapKey&&act?.tagName=='CANVAS'&&win.mapKey(e)){e.preventDefault();return}
     const stop=()=>e.preventDefault();
     if(k=='Tab'){stop();const f=focusables();if(!f.length)return;const i=f.indexOf(act);f[i<0?(e.shiftKey?f.length-1:0):(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();return}
-    if(/^Arrow/.test(k)){const l=act?.closest?.('[data-list]');if(!l){if(!win.contains(act)||act==win){stop();focusables()[0]?.focus()}return}
+    if(/^Arrow/.test(k)){if(act?.type=='range'&&/Left|Right/.test(k)||act?.dataset?.keys)return;const l=act?.closest?.('[data-list]');if(!l&&win.querySelector('input,.free')){stop();focusMove(win,k.slice(5).toLowerCase());return}if(!l){if(!win.contains(act)||act==win){stop();focusables()[0]?.focus()}return}
       stop();const f=[...l.querySelectorAll('button')].filter(b=>!b.disabled);f[(f.indexOf(act)+(/Down|Right/.test(k)?1:-1)+f.length)%f.length]?.focus();return}
     if(/^Page/.test(k)){const l=win.querySelector('.rpg-scroll');if(l){stop();l.scrollTop+=(k=='PageDown'?.8:-.8)*l.clientHeight}return}
     if(e.repeat){if(k=='Enter'||k==' ')stop();return}
-    if(k=='Escape'||k=='e'||k=='E'){stop();close();return}
-    if(/^[jJ]$/.test(k)){stop();win.kind=='journal'?close():openJournal();return}
-    if(/^[bB]$/.test(k)){stop();win.kind=='bag'?close():openBag();return}
+    if(k=='Escape'||hk=='act'){stop();close();return}
+    if(tabs.some(t=>t.id==hk)){stop();win.kind==hk?close():openTab(hk);return}
     if(/^[1-9]$/.test(k)){stop();win.querySelector(`[data-n="${k}"]:not(:disabled)`)?.click()}
   },true);
 
@@ -132,20 +144,20 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
     const e=h('div',{cls:'rpg-line now'},said&&h('p',{cls:'said',text:said}),result&&h('p',{cls:'rpg-check '+(result.ok?'ok':'no'),text:result.text}),paras(text));
     if(e.childNodes.length)c.log.append(e);while(c.log.children.length>60)c.log.firstChild.remove();c.last=e}
   function settle(){const c=C;if(!c)return;paintLike();if(c.last?.isConnected){c.log.scrollTop=0;c.log.scrollTop=c.last.getBoundingClientRect().top-c.log.getBoundingClientRect().top-6}} // start of the newest line, not its end
-  const row=(n,text,hint,on,o={})=>h('button',{type:'button','data-n':n<=9?n:null,'data-k':o.key,cls:o.cls,disabled:o.disabled,on},h('b',{'aria-hidden':'true',text:n<=9?n:''}),h('span',{text}),hint&&h('em',{text:hint}));
+  const row=(n,text,hint,on,o={})=>h('button',{type:'button','data-n':n<=9?n:null,'data-k':o.key,cls:o.cls,disabled:o.disabled,'aria-description':o.mark,on},h('b',{'aria-hidden':'true',text:n<=9?n:''}),h('span',{text}),hint&&h('em',{text:hint}));
   function choose(opts){const c=C,had=win.contains(document.activeElement)?document.activeElement.dataset.k:null;
     if(!opts&&!c.talk)opts=[c.again&&{text:'Look again',run:c.again},{text:'Leave it',run:close}].filter(Boolean);
     c.choice.replaceChildren(...(opts||[]).map((o,i)=>row(i+1,o.text,o.hint,o.run,{disabled:o.disabled})));c.choice.hidden=!opts;
     win.classList.toggle('asking',!!opts);
     if(c.talk){const ts=[...c.topics(),c.shop&&{id:'~shop',label:'Buy and sell',run:trade,cls:'deal'},{id:'~charm',label:'Persuade',run:()=>persuade(true),cls:c.shop?'':'deal'}].filter(Boolean);
-      c.side.replaceChildren(...ts.map((t,i)=>row(opts?99:i+1,t.label,'',()=>{c.asked.add(t.id);t.run()},{key:t.id,disabled:!!opts,cls:[t.cls,c.asked.has(t.id)&&'asked'].filter(Boolean).join(' ')})))}
+      c.side.replaceChildren(...ts.map((t,i)=>row(opts?99:i+1,t.label,'',()=>{c.asked.add(t.id);t.seen?.();t.run()},{key:t.id,disabled:!!opts,mark:t.fresh?.()?'New':null,cls:[t.cls,t.fresh?t.fresh()?'new':'asked':c.asked.has(t.id)&&'asked'].filter(Boolean).join(' ')})))}
     settle();const at=opts?c.choice.querySelector('button:not(:disabled)'):[...c.side.querySelectorAll('button')].find(b=>b.dataset.k==had)||c.side.querySelector('button');
     (at||win).focus({preventScroll:true});if(!opts)at?.scrollIntoView?.({block:'nearest'})}
   function runNode(id,said,result){const c=C,n=typeof id=='string'?own(c.nodes,id):id;
     if(!n){if(id!=null)console.warn('no node',id);if(said||result)say(said,'',result);return choose(null)}
     batch(()=>{say(said,safe(n.text,''),result);if(n.do)safe(n.do)});if(C!==c)return;
-    const opts=(n.options||[]).map((o,i)=>({o,i})).filter(({o})=>pass(o)).map(({o,i})=>{const pc=o.check&&chance(o.check.skill,o.check.dc,c.like()),text=String(safe(o.text,''));
-      return{text,hint:pc&&`${SK[o.check.skill]} ${pc}%`,run(){
+    const opts=(n.options||[]).map((o,i)=>({o,i})).filter(({o})=>pass(o)).map(({o,i})=>{const pc=o.check&&chance(o.check.skill,o.check.dc,c.like()),text=String(safe(o.text,'')),nd=o.needs,short=nd&&g.skill(nd.skill)<nd.level;
+      return{text,disabled:!!short,hint:short?`Needs ${SK[nd.skill]||nd.skill} ${nd.level}, you have ${g.skill(nd.skill)}`:pc&&`${SK[o.check.skill]} ${pc}%`,run(){
         batch(()=>{let ok=true,res;if(o.check){ok=roll(o.check.skill,pc,`${c.key}/${typeof id=='string'?id:''}/${i}`);res={ok,text:`${SK[o.check.skill]} check, ${pc}% chance: ${ok?'you succeed.':'you fail.'}`}}
           if(ok&&o.do)safe(o.do); // with a check, effects belong to success
           const to=ok?o.to:o.fail;if(to!=null)runNode(to,text,res);else if(o.end&&ok&&!res)close();else runNode(null,text,res)})}}});
@@ -161,9 +173,11 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
         say(`Small gift ($${GIFT})`,'',{ok:true,text:`${c.title} accepts it and likes you more (+${v}).`});persuade()})},
       {text:'Talk about something else',run:()=>choose(null)}])}
 
+  // a fingerprint of everything a topic would say now: the answer and the replies it offers
+  const says=(id,t)=>{const n=own(N(id).nodes,t.node);return n?[hash(safe(n.text,'')),...(n.options||[]).filter(pass).map(o=>hash(safe(o.text,'')))]:[]};
   function talk(id){const n=N(id);if(!n||!pass(n))return false;
     const was=startTalk({title:n.name,job:n.job,key:id,like:()=>g.like(id),addLike:v=>g.addLike(id,v),nodes:n.nodes,shop:n.shop,
-      topics:()=>(n.topics||[]).filter(pass).map(t=>({id:t.id,label:cap(String(safe(t.label,''))),run:()=>runNode(t.node,cap(String(safe(t.label,'')))) }))});
+      topics:()=>(n.topics||[]).filter(pass).map(t=>({id:t.id,fresh:()=>says(id,t).some(x=>!own(own(S.asked,id),t.id)?.includes(x)),seen(){const a=S.asked[id]||(S.asked[id]={});a[t.id]=[...new Set([...(own(a,t.id)||[]),...says(id,t)])].slice(-40);commit()},label:cap(String(safe(t.label,''))),run:()=>runNode(t.node,cap(String(safe(t.label,'')))) }))});
     const gr=(n.greet||[]).find(pass);opened(was,'talk',id);if(!C)return true;
     if(gr?.node)runNode(gr.node);else{batch(()=>{say('',safe(gr?.text,'')||'Yes?');if(gr?.do)safe(gr.do)});choose(null)}return true}
 
@@ -205,32 +219,41 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
     c.side.querySelectorAll('button').forEach(b=>b.disabled=true);paint()}
 
   // ---- journal and bag
-  const tabs=k=>[['journal','Journal',()=>openJournal()],['bag','Bag',()=>openBag()]].map(([id,t,on])=>h('button',{type:'button',cls:'rpg-tab','aria-pressed':String(k==id),text:t,on}));
-  function openJournal(){const was=open('journal','Journal',`Day ${S.day}`,tabs('journal')),pane=h('div',{cls:'rpg-main rpg-scroll',tabindex:0,'aria-label':'Active quests'}),side=h('div',{cls:'rpg-side rpg-scroll',tabindex:0,'aria-label':'Completed quests'});
-    win.append(h('div',{cls:'rpg-body'},pane,side));const all=quests();
+  // one menu, many tabs; main.js adds the map, the settings and the help
+  const tabs=[{id:'journal',label:'Quests',render:journal},{id:'bag',label:'Bag',render:bag},{id:'you',label:'Character',render:you}];
+  let last='journal',beside=null;
+  function openTab(id=last){const t=tabs.find(t=>t.id==id)||tabs[0];last=t.id;const was=open('menu',t.title||t.label,'',tabs.map(q=>h('button',{type:'button',cls:'rpg-tab','data-tab':q.id,'aria-pressed':String(q==t),text:q.label,on:()=>openTab(q.id)})),t.id);
+    const body=h('div',{cls:'rpg-body'});win.append(body);const w=win;t.render(body,w);if(win===w&&!w.contains(document.activeElement))w.querySelector(`[data-tab="${t.id}"]`).focus({preventScroll:true});emit('tab',t.id,body);opened(was,t.id);return true}
+  const stepTab=d=>openTab(tabs[(tabs.findIndex(t=>t.id==last)+d+tabs.length)%tabs.length].id);
+  function addTab(t,before){const i=tabs.findIndex(q=>q.id==before);tabs.splice(i<0?tabs.length:i,0,t)}
+  const openJournal=()=>openTab('journal'),openBag=()=>openTab('bag');
+  function journal(body){const pane=h('div',{cls:'rpg-main rpg-scroll',tabindex:0,'aria-label':'Active quests'}),side=h('div',{cls:'rpg-side rpg-scroll',tabindex:0,'aria-label':'Completed quests'});body.append(pane,side);const all=quests();
     const old=(q,n)=>q.history.slice(0,n).reverse().map(e=>h('p',{cls:'past'},h('b',{text:`Day ${e.day}`}),h('span',{text:e.text})));
     const paint=f=>{const a=quests().filter(q=>!q.done).sort((x,y)=>y.tracked-x.tracked);
-      pane.replaceChildren(...(a.length?a.map(q=>h('article',{cls:'rpg-quest'+(q.tracked?' on':'')},h('h3',{text:q.title}),
-        h('button',{type:'button','data-q':q.id,'aria-pressed':String(q.tracked),'aria-label':`Track ${q.title}`,text:q.tracked?'Tracking':'Track',on:()=>{S.track=q.id;commit();paint(q.id)}}),
-        h('div',{},h('p',{cls:'goal',text:q.text}),q.place&&h('p',{cls:'spot',text:'Go to '+(placeName(q.place)||q.place)+'.'}),old(q,-1)))):[h('p',{cls:'dim',text:'No open quests. Talk to people in the square and ask for news.'})]));
+      pane.replaceChildren(h('h3',{cls:'top',text:'Open quests'}),...(a.length?a.map(q=>h('article',{cls:'rpg-quest'+(q.tracked?' on':'')},h('h4',{text:q.title}),
+        h('button',{type:'button','data-q':q.id,'aria-pressed':String(q.tracked),'aria-label':`Follow ${q.title}`,text:q.tracked?'Following':'Follow',on:()=>{track(q.id);paint(q.id)}}),
+        h('div',{},h('p',{cls:'goal',text:q.text}),q.place&&h('p',{cls:'spot',text:beside?.(q.id)||'Go to '+(placeName(q.place)||q.place)+'.'}),q.history.length>1&&h('details',{},h('summary',{text:'Earlier'}),old(q,-1))))):[h('p',{cls:'dim',text:'No open quests. Talk to people in the square and ask for news.'})]));
       if(f)[...pane.querySelectorAll('button')].find(b=>b.dataset.q==f)?.focus()};paint();
-    const d=all.filter(q=>q.done).reverse();side.append(h('h3',{text:'Completed'}),...(d.length?d.map(q=>h('details',{},h('summary',{text:q.title}),old(q))):[h('p',{cls:'dim',text:'Nothing finished yet.'})]));
-    pane.focus({preventScroll:true});opened(was,'journal');return true}
-  function openBag(){const was=open('bag','Bag',`$${S.money}`,tabs('bag')),pane=h('div',{cls:'rpg-main rpg-scroll',tabindex:0,'aria-label':'Items'}),side=h('div',{cls:'rpg-side rpg-scroll',tabindex:0,'aria-label':'Skills'}),note=h('p',{cls:'rpg-note',role:'status'}),w=win;
-    win.append(h('div',{cls:'rpg-body'},pane,side));
-    const paint=k=>{const ids=Object.keys(S.items).filter(I);w.querySelector('.rpg-who span').textContent=`$${S.money}`;
-      pane.replaceChildren(note,...(ids.length?ids.map(id=>h('div',{cls:'rpg-ware'},h('div',{},h('b',{text:count(S.items[id],I(id).name)}),h('p',{text:I(id).desc||''})),
+    const d=all.filter(q=>q.done).reverse();side.append(h('h3',{text:'Completed'}),...(d.length?d.map(q=>h('details',{},h('summary',{text:q.title}),old(q))):[h('p',{cls:'dim',text:'Nothing finished yet.'})]))}
+  // a plain list; bag.js may take the whole mount over (see onTab)
+  function bag(body){const note=h('p',{cls:'rpg-note',role:'status'}),cash=h('p',{cls:'cash'}),pane=h('div',{cls:'rpg-main rpg-scroll',id:'bagmount',tabindex:0,'aria-label':'Items'}),w=win;body.append(pane);
+    const paint=k=>{const ids=Object.keys(S.items).filter(I);cash.textContent=`You have $${S.money}`;
+      pane.replaceChildren(cash,note,...(ids.length?ids.map(id=>h('div',{cls:'rpg-ware'},h('div',{},h('b',{text:count(S.items[id],I(id).name)}),h('p',{text:I(id).desc||''})),
         I(id).use&&h('button',{type:'button','data-k':id,'aria-label':'Use '+I(id).name,text:'Use',on:()=>{if(!g.has(id))return;const r=batch(()=>safe(I(id).use,''));if(win!==w)return;note.textContent=typeof r=='string'&&r?r:`You use ${I(id).name}.`;paint(id);pane.scrollTop=0}}))):[h('p',{cls:'dim',text:'Your bag is empty. Shops sell useful things, and neighbours lend them.'})]));
-      side.replaceChildren(h('h3',{text:'Skills'}),...Object.keys(SK).map(s=>{const{l,p}=S.skills[s],pc=Math.round(p*100);return h('div',{cls:'rpg-skill'},h('b',{text:SK[s]}),h('span',{text:l}),meter(SK[s],l+p,MAXSK,`Level ${l}, ${pc}% towards the next`))}),h('p',{cls:'dim',text:'Skills grow when you use them.'}));
-      if(k)([...pane.querySelectorAll('button')].find(b=>b.dataset.k==k)||pane).focus({preventScroll:true})};
-    paint();pane.focus({preventScroll:true});opened(was,'bag');return true}
+      if(k)([...pane.querySelectorAll('button')].find(b=>b.dataset.k==k)||pane).focus({preventScroll:true})};paint()}
+  function you(body){const b=(story.backgrounds||[]).find(x=>x.id==S.bg),pane=h('div',{cls:'rpg-main rpg-scroll',id:'youmount'});body.append(pane);
+    pane.append(h('h3',{cls:'top',text:g.name}),b&&h('p',{cls:'spot',text:b.name}),b&&h('p',{cls:'goal',text:b.desc}),h('p',{cls:'cash',text:`Day ${S.day}. $${S.money} in your pocket.`}),h('div',{cls:'rpg-skills'},...Object.keys(SK).map(s=>{const{l,p}=S.skills[s],pc=Math.round(p*100);return h('div',{cls:'rpg-skill'},h('b',{text:SK[s]}),h('span',{text:l}),meter(SK[s],l+p,MAXSK,`Level ${l}, ${pc}% towards the next`))})),h('p',{cls:'dim',text:'Skills grow when you use them.'}))}
+  const track=id=>{if(!S.quests[id]||isDone(id))return false;S.track=id;commit();return true};
+  function cycle(d=1){const a=active();if(!a.length)return null;const i=a.indexOf(objective()?.quest);track(a[(i+d+a.length)%a.length]);return objective()}
+  // a window for others to fill
+  function panel(kind,title,sub,build){const was=open(kind,title,sub);build(win);if(!win.contains(document.activeElement)||document.activeElement==win)(win.querySelector('.first')||win.querySelector('button:not(.rpg-x)')||win).focus({preventScroll:true});opened(was,kind)}
 
   function newGame(bgId){close();const b=(story.backgrounds||[]).find(x=>x.id==bgId)||story.backgrounds?.[0];S=fresh();S.started=true;
     batch(()=>{if(b){S.bg=b.id;S.money=b.money||0;for(const k in SK)S.skills[k].l=clamp(b.skills?.[k]??3,1,MAXSK);for(const[i,n]of Object.entries(b.items||{}))if(I(i))S.items[i]=n}
       if(story.start)safe(story.start);commit()});return true}
   function load(){const s=read();if(!s)return false;close();S=s;emit('change');return true}
   function reset(){close();S=fresh();try{save?.set(KEY,null)}catch{}emit('change')}
-  return{g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,close,isOpen:()=>!!win,
+  return{g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,panel,track,cycle,h,close,el:()=>win,heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
     npcActive:id=>!!N(id)&&pass(N(id)),objActive:id=>!!O(id)&&pass(O(id)),objective,quests,markers,setPlace(id){if(id!==place){place=id??null;emit('change')}},
-    onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),toast:t=>toast(t)}
+    onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),onTab:sub('tab'),toast:t=>toast(t)}
 }

@@ -395,14 +395,27 @@ function attempt(seed,tryNo,mats){
     collide(p,r){const y=p.y||0;for(let it=0;it<2;it++){const ci=floor(p.x/C),cj=floor(p.z/C);for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++){const push=b=>{const qx=max(b[0],min(p.x,b[2])),qz=max(b[1],min(p.z,b[3])),dx=p.x-qx,dz=p.z-qz,d=hypot(dx,dz);if(d>=r)return;if(d>1e-5){p.x=qx+dx/d*r;p.z=qz+dz/d*r}else{const e=[p.x-b[0],b[2]-p.x,p.z-b[1],b[3]-p.z],k=e.indexOf(min(...e));if(k==0)p.x=b[0]-r;else if(k==1)p.x=b[2]+r;else if(k==2)p.z=b[1]-r;else p.z=b[3]+r}};
       if(!passable(i,j,y)&&!(i==ci&&j==cj))push([i*C,j*C,(i+1)*C,(j+1)*C]);const l=inb(i,j)&&cols.get(I(i,j));if(l)for(const b of l)if(b[4]<y+1.4&&b[5]>y+.35)push(b)}}},
     // how far a camera can pull back from a point before it meets a wall, floor or ceiling
-    clear(o,d,L){let s=space(o.x,o.y,o.z);if(s==-2)return .3;for(let t=.08;t<L;t+=.07){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t,q=space(x,y,z);if(q==-2||y<.12)return t-.14;
+    clear(o,d,L){let s=space(o.x,o.y,o.z);if(s==-2)return 0;
+      const hit=t=>{const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t,q=space(x,y,z);now=q;if(q==-2||y<.12)return true;
         if(grp(q)!==grp(s)){const hole=q>=0&&q<BID?rooms[q]:s>=0&&s<BID?rooms[s]:null;
-          if(hole){const u=uvn(hole.F,x,z)[0];if(abs(u-1.4)>.48||y-hole.level*H>2.05)return t-.14}
-          else{const h=houses[floor((max(q,s)-BID)/16)];if(y<H+.5){const F=frame(h.x,h.z,h.d);if(abs(uvn(F,x,z)[0]-1.4)>.48||y>2.05)return t-.14}else if(y>h.h*H+2||y<h.h*H+.1)return t-.14}}
-        if(q==-1){const l=cols.get(cellOf(x,z));if(l&&l.some(b=>b[5]-b[4]>1.4&&y>b[4]&&y<b[5]+.2&&x>b[0]-.12&&x<b[2]+.12&&z>b[1]-.12&&z<b[3]+.12))return t-.14}
-        s=q;const v=y-floor(y/H)*H;
-        if(s>=0){const k=cellOf(x,z),h=stairOf.get(k);if(h){const[u,n]=uvn(h.SF,x,z),l=flights(h,u,-n)[0];for(let f=0;f<h.h;f++){const e=f*H+l;if(y<e+.1&&y>e-.32)return t-.14}}else if(v>2.4||v<.1)return t-.14}
-        else if(solid[cellOf(x,z)]&&y<topH(cellOf(x,z))*H+.12)return t-.14}return L},
+          if(hole){const u=uvn(hole.F,x,z)[0];if(abs(u-1.4)>.48||y-hole.level*H>2.05)return true}
+          else{const h=houses[floor((max(q,s)-BID)/16)];if(y<H+.5){const F=frame(h.x,h.z,h.d);if(abs(uvn(F,x,z)[0]-1.4)>.48||y>2.05)return true}else if(y>h.h*H+2||y<h.h*H+.1)return true}}
+        if(q==-1){const l=cols.get(cellOf(x,z));if(l)for(const b of l)if(b[5]-b[4]>1.4&&y>b[4]&&y<b[5]+.2&&x>b[0]-.07&&x<b[2]+.07&&z>b[1]-.07&&z<b[3]+.07)return true}
+        const v=y-floor(y/H)*H;
+        if(q>=0){const k=cellOf(x,z),h=stairOf.get(k);if(h){const[u,n]=uvn(h.SF,x,z),l=flights(h,u,-n)[0];for(let f=0;f<h.h;f++){const e=f*H+l;if(y<e+.1&&y>e-.32)return true}}else if(v>2.4||v<.1)return true}
+        else if(solid[cellOf(x,z)]&&y<topH(cellOf(x,z))*H+.12)return true;return false};
+      // coarse steps, then close in on the edge, so the answer glides instead of ticking
+      let now=s;for(let t=.08;t<L;t+=.07){if(hit(t)){let a=max(0,t-.07),b=t;for(let i=0;i<4;i++){const m=(a+b)/2;if(hit(m))b=m;else a=m}return max(0,a-.09)}s=now}return L},
+    // put a name to a spot on the city's surface, for looking and touching
+    describe([x,y,z],[vx,vy,vz]){const ix=x+vx*.06,iz=z+vz*.06,k=cellOf(ix,iz),f=max(0,floor((y+.1)/H)),v=y-f*H,sp=space(x-vx*.25,y-vy*.25,z-vz*.25),out=sp==-1;
+      const FIN=['plaster','green mosaic','pink mosaic','painted brick','brick','concrete','old paint','old paper','damp'];
+      const nearDoor=(F,lv)=>{const[u,n]=uvn(F,x,z);return f==lv&&abs(n)<.7&&abs(u-1.4)<1.45?u:null};
+      for(const r of rooms){if(r.level!=f||abs(r.door[0]-x)>3||abs(r.door[1]-z)>3)continue;const u=nearDoor(r.F,r.level);if(u===null)continue;if(out&&r.sign>=0&&v>2.2)return{kind:'sign',name:SIGNS.h[r.sign].join(' ')};if(abs(u-1.4)<.75&&v<2.35&&v>.05)return{kind:'door',room:r.id,open:true,name:r.place&&places[r.place]?places[r.place].name:r.kind=='flat'?'a flat':r.sign>=0?SIGNS.h[r.sign][1]:'a workshop'}}
+      for(const h of houses){if(f||abs((h.x+.5)*C-x)>3||abs((h.z+.5)*C-z)>3)continue;const u=nearDoor(frame(h.x,h.z,h.d),0);if(u!==null&&v>2.2)return{kind:'sign',name:h.name||'an unnamed house'};if(u!==null&&abs(u-1.4)<.75&&v>.05)return{kind:'door',house:h.i,open:true,name:h.name||'a side house'}}
+      if(stairOf.has(cellOf(x,z))&&!out)return{kind:'stairs',level:f};
+      if(vy<-.05&&(floorY(x,z,y)!==null&&abs(floorY(x,z,y)-y)<.2))return out&&y>3?{kind:'roof'}:{kind:'floor',indoor:!out};
+      if(!out){const r=rooms[sp];if(r){const l=cols.get(cellOf(x,z));if(l&&l.some(b=>x>b[0]-.1&&x<b[2]+.1&&z>b[1]-.1&&z<b[3]+.1&&b[5]>y-2&&b[2]-b[0]<2.4&&b[3]-b[1]<2.4&&b[2]-b[0]>.2&&b[3]-b[1]>.2))return{kind:'furniture',room:r.kind}}return{kind:'wall',finish:v>1.1?'plaster':'old paint',indoor:true}}
+      const b=blk[k],s=b>=0?info[b].skin:1;if(f&&v>.6&&v<2.35&&solid[k])return{kind:'window',level:f};return{kind:'wall',finish:FIN[((s-1)%8)+1]||'plaster',mostly:s>8,level:f}},
     // one small object as its own mesh, lit where it stands
     prop(look,at,spaceId){const s=['fusebox','notice','shrine','letterbox'].includes(look)?at.wall:at.surf;batch=new Map();const n0=lights.length;rm=spaceId;own='prop';R=rng(floor(s.x*31+s.z*17)+look.length);const F=L(s.x,s.z,s.yaw,s.y),a=F.at,w=(u0,v0,n0,u1,v1,n1,t=[1,1,1])=>pure(t,()=>box(F,2,u0,v0,n0,u1,v1,n1,tr('wood',abs(u1-u0)/2+.05,R()),tr('wood',.1))),c=(t,u0,v0,n0,u1,v1,n1)=>pure(t,()=>box(F,0,u0,v0,n0,u1,v1,n1,[.12,.12,.4,.35]));tint=[1,1,1];
       const post=()=>{if(s.post){w(-.42,-1,-.06,-.36,1,-.02);w(.36,-1,-.06,.42,1,-.02)}};let r=.3;
