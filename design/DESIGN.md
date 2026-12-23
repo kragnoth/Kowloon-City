@@ -156,3 +156,10 @@ Combat, stealth, hunger and thirst bars, gangs as a faction, endless generated e
 Lucky Court only, one day, a fresh player, no help. Include the clock, noon water, eight timetabled residents, ten recipe flats, sound layers 1-3, one agreement and three rumours. If players climb to the roof without being told, build out to the other houses. If they do not, fix that before adding anything.
 
 **Four questions for playtests:** Where did you want to go next, and why? Whom do you remember by name? When were you lost, and was it nice? What would you do tomorrow?
+
+## Owner's decisions (23 December 2026)
+
+- Kam Shing stays free. Choose engines and libraries on that basis.
+- The kettle always stays with the family. No heir can give it away: home is where family is.
+- The farewell table stands in the square, under the lanterns.
+- Next up when work resumes: sound, then the owner's own notes from playing.
