@@ -1,4 +1,5 @@
-// Kam Shing: the story. Data only; every function takes the game API `g`.
+// Kam Shing: the story. Data only; every function takes the game API `g`. Second life: story2.js. Shapes: SPEC.md, "Families".
+import {makeAddress} from './story2.js';
 const M='water',ms=g=>g.stage(M),ended=g=>ms(g)>=100,open=g=>ms(g)>=70&&ms(g)<100;
 const adv=(g,q,n)=>{if(g.stage(q)<n)g.setStage(q,n)};
 const once=(k,fn)=>g=>{if(!g.flag(k)){g.setFlag(k);fn(g)}};          // effect that can only happen one time
@@ -26,7 +27,7 @@ const ready={repair:g=>g.has('bearing')&&!!g.flag('fundok'),mains:g=>!!g.flag('f
 const meet=(id,n,view,plans)=>{const o=[];n.topics.push({id:'meeting',label:'the meeting',if:open,node:'mt'});
   for(const[p,{dc,like=60,if:free,yes,no}]of Object.entries(plans)){const k=id+p,easy=g=>g.like(id)>=like||!!free?.(g),un=g=>g.flag('vote_'+id)!==p;
     o.push({text:ASK[p],if:g=>un(g)&&easy(g),to:'mt_'+p});n.nodes['mt_'+p]={text:yes,do:g=>g.setFlag('vote_'+id,p)};
-    if(dc){o.push({text:ASK[p],if:g=>un(g)&&!easy(g)&&fresh(g,k),check:{skill:'talk',dc},to:'mt_'+p,fail:'mt_'+p+'_no'});n.nodes['mt_'+p+'_no']={text:no,do:tired(k)}}}
+    if(dc){o.push({text:ASK[p],if:g=>un(g)&&!easy(g)&&fresh(g,k),check:{skill:'talk',dc},to:'mt_'+p,fail:'mt_'+p+'_no'},{text:'Have you slept on it?',if:g=>un(g)&&!easy(g)&&slept(k)(g),to:'mt_'+p});n.nodes['mt_'+p+'_no']={text:no,do:tired(k)}}}
   n.nodes.mt={text:view,options:[...o,{text:'I only wanted your opinion.'}]};return n};
 // Adds a one-time present
 const gift=(id,n,item,label,text,like=14)=>{n.topics.push({id:'gift',label,if:g=>g.has(item)&&!g.flag('gift_'+id),node:'gift'});n.nodes.gift={text,do:g=>{if(!g.flag('gift_'+id)&&g.take(item)!==false){g.setFlag('gift_'+id);g.addLike(id,like)}}};return n};
@@ -71,6 +72,8 @@ const items={
   radio:{name:'Pocket radio',desc:'Gets one station clearly and two at once badly. Good company for someone who sits at a window.',value:25,use:()=>'A man reads shipping forecasts. Under him, faintly, a woman sings. You give them a minute each.'},
   torch:{name:'Tin torch',desc:'Works if you hit it, stops if you hit it twice.',value:9},
   bucket:{name:'Tin bucket',desc:'Holds nine litres, or one head. Wan says that it is only meant for the first.',value:3},
+  ad_parcel:{name:'A parcel that rings',desc:'Brown paper, good string. "The girl with the red kite, any roof." Something inside it goes ting when you turn a corner.',value:0},
+  ad_page:{name:'The torn-out page',desc:'Forty names in forty hands. One of them has drawn a very small foot.',value:0},
   ruler:{name:'Wooden ruler',desc:'Smooth as a spoon, and a finger\'s width short. The maker stamped it "SECOND", twice, to be sure.',value:0},
   golfball:{name:'Golf ball',desc:'New, white, and smelling faintly of fish.',value:0,use:()=>'You bounce it once. Four floors down, a voice says, "Not again."'},
   harmonica:{name:'Yau\'s mouth organ',desc:'Dented, clean, and tuned to nothing else in the building.',value:0,use:()=>'You try one note. Upstairs the sewing machine stops, waits, and starts again a little faster.'},
@@ -558,7 +561,7 @@ npcs.bing=meet('bing',{name:'Ho Bing',job:'Food cart owner',place:'cart',slot:0,
     sale:{dc:4,yes:'Drinking water, off a truck, no carrying. My back says yes, and my back does most of the voting.',no:'Buy water? To put in soup? To sell to you? I\'d have to charge nine.'}});
 
 npcs.mok=meet('mok',{name:'Mok Tai-loi',job:'Porter',place:'roofC',slot:1,clip:'ballet',
-  look:{sex:0,build:2,height:1.14,muscle:1,face:3,skin:2,hair:9,hairC:0,beard:0,shirt:4,top:0,sleeves:0,legs:1,pants:1,feet:1,shoes:3,outer:0,outerC:1,hat:0,hatC:1},
+  look:{sex:0,build:2,height:1.14,muscle:1,face:28,eyes:1,skin:2,hair:9,hairC:0,beard:0,shirt:12,top:0,sleeves:0,legs:1,pants:1,feet:1,shoes:12,outer:0,outerC:1,hat:0,hatC:1},
   greet:[...A('The roof hums when the pump runs, very low, about an E flat. We use it for the slow exercises.','They have written me down. "Porter, teacher of dance." Both. In ink.','Six families moved this week. I carried every one of them down. I was careful with the mirrors.','Buckets all morning, class at six. The arms are the same. You lift from the back.'),
     {if:g=>g.stage('ballet')===30,text:'(He is at the rail, one hand resting on it.) Good evening. Forgive me if I don\'t stop. If I stop, the left one sulks.'},
     {if:g=>g.stage('ballet')===20,text:'We have music! They have asked for the slow part four times. Mind the chalk line, please, that is the stage.'},
@@ -843,7 +846,104 @@ const small={byJob:{
   'Food cart owner':['Eat it while it\'s hot. Talk while it\'s hot, too.','Everyone\'s in a hurry until they smell the onions.'],
 },any:['Mind the drip. It moves.','You\'re the flat on two, aren\'t you? He was quiet as well.','If you\'re lost, go up until you see sky, and start again.','Somebody on this stair is frying ginger. I\'m going to find out who, and be kind to them.','I was born on the fourth floor, and I\'ve worked my way down.','There\'s a short cut through there. It\'s longer, but it\'s nicer.','Is it raining, or is it plumbing?','When a jet goes over, just stop talking and hold your cup. Then go on from the same word. You\'ll get the knack.','Pipes knock at noon. If you\'re quick, you can get a floor washed and a child\'s hair done on one pump.','My mother says never trust a dry ceiling.','You get used to the dark, and the noise. I haven\'t got used to the quiet, on the days we get it.','Watch the third step. We all know about it. Nobody\'s ever going to fix it.']};
 
-export default {title:'Kam Shing',
+/* ---------- the last days of this life (shape: SPEC.md, "Families") ---------- */
+const did=(q,...n)=>g=>n.includes(g.stage(q)),flagged=k=>g=>!!g.flag(k),endIs=(...n)=>g=>n.includes(ms(g));
+const ends={
+  100:{name:'The rota',text:'Mended the pump with one steel ring and a list of names. Took Wednesdays.'},
+  110:{name:'The mains',text:'Brought the city\'s water in, and the city\'s post with it.'},
+  120:{name:'The sale',text:'Sold the well. Wrote down where everybody went.'},
+  130:{name:'The closed pipe',text:'Shut the green valve. Half a turn. Carried buckets on Saturdays.'},
+};
+const farewell={
+  ask:['Miss Ng has a notice rolled up under her arm. It came to the school, because the school is the only thing here with a stamp.','"It has a date in it," she says. "Once it is up, people will start to count days, and I would like them to finish their tea first. It can go up tomorrow. It can wait as long as you like. When it goes up, your part of this comes to an end, and somebody else has the key."'],
+  notice:['The notice is on the board by morning. It is one page. This quarter is to be cleared: the blocks round Lucky Court, street by street. The three old houses stay, for now. The rest will be paid for, and pulled down with care, because everything here is holding up something else.',
+    'Nobody shouts. A man reads it aloud for those who can\'t, and then reads it again, for himself. Then a hundred people go home to look at their walls.',
+    'There are a few days. It is enough to finish a cup, and to give back a ladder.'],
+  tableIntro:['On the last evening Lau shuts the tea house, for the first time in anybody\'s memory, and turns the sign round to say so. Then she unlocks it again, and pushes all the tables into one.','There is a chair for you in the middle. One leg is short. You know whose table it was.'],
+  tableEmpty:['The table is laid for twelve. Lau sits down across from you, after a while, and Kwok comes in with his cap in his hands, and then nobody else does.','"It\'s raining on some of them," says Kwok. It is not raining. The three of you eat everything. It takes until midnight, and it turns out to be a good night, in the end.'],
+  table:[
+    {npc:'kwok',dish:'Steamed fish, slightly crooked',text:[{if:endIs(100),text:'"Two hours, I said. It took four. Nobody\'s ever going to let me forget it, and I\'d like it on my stone."'},{if:flagged('kwoktalk'),text:'"You asked me why I hadn\'t said anything. Nobody\'d asked me a question like that since school. I\'ve said things ever since."'},{text:'"I never did find out who\'d been moving my bucket. It was you, wasn\'t it. I miss it already."'}]},
+    {npc:'yip',dish:'Rice, the good rice',text:[{if:did('nine',50),text:'She has brought two bowls, one very small. "He sends his regards. He bit Mak on the way, so he\'s well."'},{if:flagged('l_garlic'),text:'"There is a man with me," she says, and there is, and he is carrying garlic. "He lives eleven feet away. We came by the stairs."'},{text:'"I took your coat in, while you weren\'t looking. I couldn\'t have it go anywhere like that."'}]},
+    {npc:'lo',dish:'Eleven boiled eggs, counted',if:g=>g.like('lo')>=50&&!g.flag('loexposed'),text:[{if:did('fund',40,50),text:'"I have closed the ledger," he says. "It balances. There was one thing left over that I could not find a column for, so I have brought it here."'},{if:flagged('chess'),text:'"It is your move," he says, and puts a pawn next to your plate. "There is no hurry. There never was."'},{text:'"I have a receipt for tonight," he says. "I wrote it in advance. It says \'Paid\'."'}]},
+    {npc:'kayan',dish:'Lemon sweets, in a soup bowl',text:[{if:did('kite',30),text:'She has tied the red kite to the back of your chair. "So that people know which one," she says.'},{if:flagged('l_jets'),text:'"Nineteen-oh-four," she says, before anyone else has felt it. Everybody stops with their chopsticks up. Nine seconds. "On time," she says. "Tonight it\'s on time."'},{text:'"I\'ve drawn everyone," she says. "You\'re the one going up the stairs. You\'re always going up the stairs."'}]},
+    {npc:'cheung',dish:'A biscuit tin. It has biscuits in it',text:[{if:did('letters',60),text:'His son is beside him, in the bus hat. "I\'ve told him all about you," says Cheung. "It took one stop." He is awake for the whole meal.'},{if:did('letters',40),text:'"It was better to know," he says. He has never said it before. He says it to the biscuits.'},{if:g=>g.stage('lights')>=30,text:'"There\'s light all the way up," he says. "I came down with my eyes open. I didn\'t know we had so many stairs."'},{text:'He has written the evening in the logbook already. "19.00. All in." He underlines "all".'}]},
+    {npc:'tsang',dish:'Dumplings, all exactly the same size',text:[{if:flagged('brasstold'),text:'He is sitting next to Yip, very straight, in a shirt with a very good collar. Neither of them has mentioned it. Everyone else has.'},{if:endIs(100),text:'"I can hear her from here," he says. Nobody else can hear anything. "That\'s right," he says.'},{text:'He looks under the table at the short leg, takes something out of his pocket, and the table stops rocking. Lau has to go out for a minute.'}]},
+    {npc:'leung',dish:'Fish balls. Four hundred',if:g=>g.like('leung')>=50&&ms(g)!==130,text:[{if:flagged('leungradio'),text:'Mr Leung has the radio on his knee, turned low. When the shipping forecast comes on, he lifts one finger, and the whole table is quiet for the southern waters.'},{if:flagged('golfed'),text:'Mr Leung waits until everyone is eating, and then lets a golf ball go from his sleeve. Tock. Tock. He laughs so much that they have to move his chair.'},{text:'"Eat," she says. "I\'m not good at this. Eat, and I\'ll have said it."'}]},
+    {npc:'mak',dish:'Greens from a tin trough on the roof',text:[{if:flagged('organ'),text:'He plays the tune, on a tin whistle, to the end. Nobody at the table knew that it had an end.'},{if:g=>g.stage('nine')>=40,text:'"He was only ever lost for a week," he says, about the pigeon. "I didn\'t know how to go down a flight of stairs, before that."'},{text:'He has brought a bird. He says that he hasn\'t. His coat says "croo".'}]},
+    {npc:'szeto',dish:'Pears, cut like flowers',text:[{if:flagged('l_unsent'),text:'Szeto gives you an envelope with nothing written on it. "I nearly posted that one," says Szeto. "I thought somebody should know how nearly."'},{if:did('letters',60),text:'"I have retired from other people\'s sons," says Szeto. "It is a relief. I had begun to give him opinions."'},{text:'"I wrote a speech," says Szeto. "I have taken out everything that wasn\'t true, and it is one word, and I am not going to say it."'}]},
+    {npc:'fung',dish:'Sugar-free cake. Nobody says anything',text:[{if:did('cert',40),text:'He has brought the licence, in its frame, and leans it against the teapot, so that it can see. The old one is beside it.'},{if:did('cert',30),text:'"Open," he says, and looks at your teeth one last time, by the lamp, humming. "Good," he says. "That will last."'},{text:'He hums through the whole meal. By the end, everybody is humming, and nobody could tell you when it started.'}]},
+    {npc:'chan',dish:'Soup, in a labelled jar',text:[{if:flagged('jarsread'),text:'"Fifty-three," he says, and gives you a jar. The water in it is almost clear. "I have stopped now. I have nothing left to be right about."'},{text:'"It\'s only soup," he says. "I am not trying to cure anyone. I wanted to see what that was like."'}]},
+    {npc:'siulan',dish:'A roast duck, no questions asked',text:[{if:flagged('l_harmonica'),text:'"It was a Thursday," she says. "I looked it up. You came for his tin on a Thursday."'},{text:'"I have brought back your ticket," she says. It is blank. "You never pawned a thing you meant. I notice that."'}]},
+    {npc:'bing',dish:'The usual',text:[{if:flagged('l_wheel'),text:'She has pushed the whole cart in through the door. The wheel does not squeak. "I had to come in backwards for a week, once," she tells everybody.'},{text:'"I said I\'d decided on a usual for you," she says. "Well, that\'s it. That\'s what it was. You can have it anywhere, but it won\'t be right."'}]},
+    {npc:'wan',dish:'Peanuts, in a bucket',text:[{if:g=>(g.flag('bucketcount')||0)>0,text:'The bucket has a dent in it, about the size of a head. "I kept that one," he says. "It\'s had a life."'},{if:flagged('l_pile'),text:'"Page two," he says, and puts the notebook on the table. His daughter has written it, and he has done what it says, for one shelf.'},{text:'"If you need it, it\'s behind the ladder," he says, and then he can\'t say anything else, so he says it again.'}]},
+    {npc:'mok',dish:'Two hundred spring rolls, on one hand',text:[{if:did('ballet',30),text:'Nine children come in behind him, and a baker, and they all put their heels together. He bows to you as one bows to an orchestra.'},{if:flagged('moved'),text:'He has brought the wardrobe. It is for the coats. He turned it at the door, he says, and it hardly minded.'},{text:'He pours for everyone, all the way round, with his arm out, and does not spill, and does not seem to know that people have stopped talking to watch.'}]},
+    {npc:'wingsze',dish:'A bought pie. She is sorry about it',text:[{if:endIs(110),text:'"It\'s on the map," she says, and unrolls it between the dishes. Somebody puts a bowl on each corner. Everyone finds their own window.'},{if:flagged('guest'),text:'"I still ask the way," she says. "At every corner. I know it all by now. I just like the answers."'},{text:'"I counted three hundred and four tanks," she says. "I forgot to put down how many people waved."'}]},
+    {npc:'raymond',dish:'Six bottles of water, very good water',if:g=>g.like('raymond')>=60,text:[{if:flagged('rode'),text:'You can hear the bell before he comes in. He has got rather good at left. He is still working on right.'},{text:'His mother has made him come. She sits him down, fills his bowl, and tells the table that he was always a careful boy. He looks at his shoes. They are muddy.'}]},
+    {npc:'ng',dish:'A cake with the coast of Africa on it',text:[{if:flagged('told'),text:'"You read them the page," she says. "I have taught for a long time. That was the best lesson I have seen, and I didn\'t give it."'},{text:'She rings the bell once, and everybody stops talking, and she finds that she has nothing to tell them. "Go on, then," she says. "Talk."'}]},
+    {npc:'lau',dish:'The good tea, the smoky one',if:()=>true,text:[{if:flagged('tabletold'),text:'She puts seven coins next to your cup. "Take them," she says. "Leave me one short. I\'d like to have something to notice."'},{text:'"Your table\'s by the wall," she says. "It\'s always going to be by the wall. I can\'t tell you which wall, just now."'}]},
+  ],
+  keepsakes:[
+    {id:'k_book',item:'waterbook',name:'The water book',lines:['Because it is not finished.','So that somebody checks my sums.','Because he wrote it for whoever came. So did I.']},
+    {id:'k_kettle',name:'Yau\'s kettle',lines:['It boils faster if you don\'t look. I never managed it.','You can start anywhere, if you can offer someone tea.','I hated it for a month. Then I hated other people\'s.']},
+    {id:'k_watch',item:'watch',name:'The wristwatch',lines:['Eleven minutes fast. I was never once late for him.','So that you always have a little longer than you think.','It has been in and out of pawn more often than some people have been in love with it.']},
+    {id:'k_tune',item:'harmonica',name:'Yau\'s mouth organ',if:g=>g.has('harmonica'),lines:['There is a tune in it, and the tune has an end.','Play it badly. The pigeons don\'t mind.','He paid for it, and never came back. Somebody should.']},
+    {id:'k_kite',name:'A strip of red kite',if:g=>g.stage('kite')>=20,lines:['So that you look up.','Because she shouted, "Holes are for wind."','It was stuck, and then it wasn\'t.']},
+    {id:'k_feather',name:'A pale feather',if:g=>g.stage('nine')>=40,lines:['From somebody who found the way home, and thought about it.','He was heavy, and rude, and everybody loved him.','A thing can belong in two places.']},
+    {id:'k_ticket',name:'A bus ticket, number eleven',if:did('letters',60),lines:['It is fifty steps. Go in.','Don\'t wait to be sure they aren\'t angry.','For the day you have words with somebody.']},
+    {id:'k_shoe',name:'A very large ballet shoe',if:g=>g.stage('ballet')>=30,lines:['For when they laugh at the door.','Nine seconds, on one foot. I saw it.','Somebody will be late again. Let them in.']},
+    {id:'k_ring',name:'The old pump bearing',if:endIs(100),lines:['This is what it sounded like, before. Shake it.','It was weeks, not months, and we did it in a night.','Everything is held up by something about this size.']},
+    {id:'k_letter',name:'The first letter with our address on it',if:endIs(110),lines:['It was a bill. I was so proud.','It says Lucky Court. They spelled it right.','Nobody could lose us after that.']},
+    {id:'k_list',name:'The page of new addresses',if:endIs(120),lines:['Write to them. They will pretend not to have been waiting.','I sold it. I would like you to know who was in it.','Some of them were happier. Don\'t let anyone tell you none of them were.']},
+    {id:'k_valve',name:'The wheel of the green valve',if:endIs(130),lines:['It turns both ways.','I did this. You should have the thing I did it with.','For the next time that something costs nobody anything.']},
+  ],
+  key:['The flat is swept. The bed is made with hospital corners, and you have left a dent in the pillow, and then plumped it, and then put the dent back.','You take the key off its string. The tag still says "YAU" in one hand, and "stiff, lift and push" in another. There is room for one more line, and you write it, small.','Then you put the key into a hand that is waiting for it. "It sticks," you say. That is all of it, really. That is the whole instruction.'],
+  later:{
+    child:['{heir} grew up on the second floor, then across the road, then further off, with a kettle that nobody was allowed to replace. There were stories about a tap. They got longer every year, and the tap got worse.','Some years later the old houses are still standing. There is a flat on the second floor of Lucky Court with a name on the door, and another name under it, and {heir} is on the stairs with a brass key. It still sticks.'],
+    sibling:['{heir} used to visit on Sundays, and sit on the end of the bed, and say that nobody could possibly live like this. There was always a second cup out, all the same, before the knock.','Some years later {parent} sends a key, and four lines. {heir} reads them on the bus, twice, and misses the stop, and has to walk back. The key still sticks.'],
+    ward:['{heir} was the child from the landing, the one who came in to borrow a spoon and was still there at supper. Nobody signed anything. One day there was simply a third hook by the door.','Some years later {heir} is on the stairs again. The hook is still there. So is the key, and it still sticks.']},
+  remembered:[
+    {id:'told',if:flagged('told'),text:'Read Yau\'s last page aloud, to everyone, when it would have been easier not to.'},
+    {id:'letters',if:did('letters',60),text:'Found Cheung\'s son, fifty steps away.'},
+    {id:'cert',if:did('cert',40),text:'Got the dentist examined, as he had been asking to be for twenty years.'},
+    {id:'ballet',if:did('ballet',30),text:'Asked the porter to dance, and he did.'},
+    {id:'nine',if:did('nine',50),text:'Let a pigeon stay where it was loved.'},
+    {id:'bucket',if:g=>(g.flag('bucketcount')||0)>2,text:'Put buckets on shopkeepers. Nobody has ever explained this.'},
+    {id:'fund',if:did('fund',40),text:'Filled the fund tin again, and never told anybody how empty it had been.'},
+    {id:'race',if:flagged('race'),text:'Beat Ka-yan to the coop. Once.'},
+    {id:'landings',if:flagged('landings'),text:'Put a light on every landing in Fook On.'},
+    {id:'kite',if:did('kite',30),text:'Went up an aerial for a kite.'},
+    {id:'lights',if:g=>g.stage('lights')>=30,text:'Made the stairs in Fook On safe to come down.'},
+    {id:'valve',if:endIs(130),text:'Closed a valve, and carried buckets for it after.'},
+    {id:'drip',if:flagged('drip'),text:'Stopped the drip at the standpipe.'},
+    {id:'line',if:flagged('l_standpipe'),text:'Had a place in the standpipe line, after the blue one.'},
+    {id:'stairs',text:'Always went up the stairs as if there might be something at the top.'},
+    {id:'tap',text:'Turned a tap, and went to find out why.'},
+    {id:'tea',text:'Never once finished a cup of tea at Lau\'s while it was hot.'}],
+  fates:{
+    kwok:[{if:endIs(100),id:'upstairs',text:'Kwok gave up stairs, and moved to a room beside the pump. He says that it is for the quiet.'},{id:'away',text:'Kwok went to live with a cousin by the sea. He writes that the taps there are very poor.'}],
+    yip:[{id:'stayed',text:'Yip still has the flat on three. She has a window now that faces something.'}],
+    lo:[{id:'upstairs',text:'Lo is still on the fourth floor. He keeps receipts for days.'}],
+    kayan:[{id:'stayed',text:'Ka-yan grew up. She counts doors, for the city, and she still does it from the roofs.'}],
+    cheung:[{id:'stayed',text:'Cheung retired. He still sits by the Fook On door, but now he does it for nothing.'}],
+    tsang:[{id:'stayed',text:'Tsang is still on two, and the lathe is still on two. Neither has got any quieter.'}],
+    leung:[{if:endIs(130),id:'away',text:'Mrs Leung moved across the road, and Mei-fong, from her tray, took the room on four. They do not talk about the valve.'},{id:'handed',text:'Mrs Leung handed the trays to Mei-fong, who had been the fastest of the five. She comes back on Sundays to say that they are too small.'}],
+    mak:[{id:'away',text:'Mak took the birds to a hill with no aerials on it. Most of them flew back.'}],
+    raymond:[{if:flagged('rode'),id:'away',text:'Raymond opened a bicycle shop. The first lesson is turning.'},{id:'away',text:'Raymond moved his mother into a flat with a lift. She takes the stairs.'}],
+    szeto:[{id:'handed',text:'Szeto gave the desk to a young man called Lok, and the dictionaries, and one shoebox, tied shut.'}],
+    wingsze:[{id:'stayed',text:'Wing-sze runs the Department\'s office in the Jade Mansion lobby. She asked for it.'}],
+    lau:[{id:'handed',text:'Lau left the tea house to her niece, Ming, who used to mind the cans. The table still has its place by the wall.'}],
+    chan:[{id:'away',text:'Chan sold the shop, and wrote a last letter to the authorities. They answered. He has framed it.'}],
+    wan:[{id:'handed',text:'Wan\'s daughter has the shop. There is a system. He is allowed in on Thursdays, if he touches nothing.'}],
+    siulan:[{id:'away',text:'Siu-lan closed the pawnshop, and took every unclaimed thing back to its owner, by hand. It took her a year.'}],
+    fung:[{if:did('cert',40),id:'stayed',text:'Fung practises across the road, with a brass plate. He comes back on Tuesdays, for anyone who can\'t do the stairs.'},{id:'away',text:'Fung went back over the border, where the frame says what it says. He writes to Ka-yan in both languages.'}],
+    bing:[{id:'stayed',text:'Bing is still in the square. It is a newer cart. It is the same broth.'}],
+    mok:[{id:'upstairs',text:'Mok moved up to the top floor of Jade Mansion, to be nearer the class. He says that the knees are only resting.'}],
+    ng:[{id:'away',text:'Miss Ng took the post outside at last. It has desks, and a door, and she says that the echo is terrible.'}],
+  },
+  facts:g=>({end:ms(g),told:!!g.flag('told'),letters:g.stage('letters'),cert:g.stage('cert'),nine:g.stage('nine'),kite:g.stage('kite'),fund:g.stage('fund'),lights:g.stage('lights'),ballet:g.stage('ballet'),exposed:!!g.flag('loexposed'),organ:!!g.flag('organ'),line:!!g.flag('l_standpipe'),better:!!g.flag('better'),bucket:+g.flag('bucketcount')||0}),
+};
+
+const story={id:'tap',next:'address',main:M,ends,farewell,carryFlags:['boxopen'],title:'Kam Shing',
   intro:['The letter was four lines long. It said that Yau Tak-shing, your great-uncle, had died in the spring, and that he had left you a flat on the second floor of Lucky Court, in Kam Shing. It said, "Here is the key. It sticks." You had met him once, at a wedding, where he spent the evening looking at the radiators.',
     'So here you are, at dusk, with one bag and a brass key. Kam Shing is a dozen buildings that have leaned on each other for so long that they have become one. Every window is lit. Water ticks somewhere behind every wall.',
     'You have been up to the flat already. The key sticks, the bed is made, and the kettle has a label on it. You turned the tap to fill it. The tap coughed at you, and gave you nothing. A label above it says that it is only for washing, so you were not missing much. On the way back down, a neighbour said, "Ask Kwok. He\'s in the lobby. He\'ll say it\'s the washers."'],
@@ -855,6 +955,11 @@ export default {title:'Kam Shing',
     {id:'hawker',name:'Market hawker',desc:'You sold umbrellas in the dry season and fans in the wet one. You know what a slate is, what a smile costs, and when a person has the money after all.',skills:{talk:5,wits:3,nimble:2,craft:2},items:{teatin:2,birdseed:1},money:55},
     {id:'nurse',name:'Trainee nurse',desc:'Two years on the wards, and one long argument with a matron. You notice how people stand. They tell you things they haven\'t told their families.',skills:{talk:3,wits:4,nimble:2,craft:3},items:{bandage:2,syrup:1},money:25},
   ],items,quests,npcs,objects,rumours,small,bucket,upgrades:Object.keys(UPGRADES)};
+const mokOld={...npcs.mok.look,hairC:6,height:1.12};
+const{address,free:quiet}=makeAddress({once,fresh,tired,slept,gate,fed,eatMeal,canWork,shift,free,spent,home,nook,leave,UPGRADES,wares,fit,MENDS,mends,mended,L,small,items,bg,mokOld});
+export default story;
+export const stories={tap:story,address};
+export{quiet as free}; // after the last written story: same place, no quests
 
 /* ---------- threads an heir can pick up (notes only, nothing here runs) ----------
 Always true at the end of this life

@@ -57,3 +57,26 @@ A part ("greeble") is `{parts:[{mt,p:[x,y,z...],n:[...],u:[...],ix:[...],t?:[r,g
 - stairs: back wall of the stairwell above the half landing (v 1.4 and up is visible).
 - alley: ground cell, centre origin; `across` true means walls stand at n = -1.4 and n = +1.4; covered means a ceiling at v 2.8.
 - roof: roof cell, centre origin; free true means nothing stands here; edges [{F}] are parapet inner faces (u 0..C, parapet top at v .85).
+
+## Families
+Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design: agents/design/GENERATIONS.md.
+`site/story.js` exports `default` (the first story), `stories={tap,address}` and `free`. It imports `site/story2.js` (`makeAddress(helpers)`); nothing else needs to import that file.
+`T` = string | g=>string | [{if?,text}], first match wins. `P` = array of T, or g=>array. `{heir}` and `{parent}` in a text become names. No pronouns for the player or the heir, and no years.
+
+**Every story object** has the shape above, plus `id`, `next` (story id or null), `main` (quest id; its done stages are the endings), `ends:{stage:{name,text}}`. The last story has `after:{title,text:P,line}`. `free` is the same shape with `quests:{}` and `main:null`.
+`intro` entries may be functions of g. `greet[].text` and topic `label` may be functions too.
+**Items:** every story uses the same `items` object. Never delete or rename an id. Later stories prefix quest ids and flags with `ad_`.
+**farewell** (first story): `ask:P, notice:P, tableIntro:P, tableEmpty:P, table:[{npc,dish,text:T,if?}], keepsakes:[{id,item?,name,if?,lines:[3 strings]}], key:P, later:{child:P,sibling:P,ward:P}, remembered:[{id,if?,text}], fates:{npc:[{if?,id:'stayed|upstairs|away|handed',text}]}, facts:g=>plain JSON`.
+- Nothing starts until the player says yes to `ask`. A guest without `if` comes at a liking of 55 or more. Lau always comes.
+- 1 to 3 keepsakes; the player picks one of three lines for each.
+- `facts`: end, told, letters, cert, nine, kite, fund, lights, ballet (stages), exposed, organ, line, better, bucket.
+
+**Read by the second story, always with a fallback:** `g.parent.{name,end,facts}`, `g.heir`, `g.fate(id)`, `g.keepsake(item or keepsake id)`.
+**Carried over:** flags `home_*` (upgrades; `home_sign` is the door sign), `carryFlags`, money, ordinary items, flatkey. Same npc id = same person; `childOf:'lau'` = that person's successor.
+
+**Options:** `needs:{skill,level}` always comes with `when` (the plain condition) and `if` (both together). Greyed: show if `when(g)`, enable if the skill is high enough. Ignoring `needs` is safe.
+**Rumours:** `lead:{place?,npc?,item?}`. Those with an `id` disappear once flag `l_<id>` is set.
+**Npc:** `clip:'ballet'` = the dance loop to play while standing.
+**Bucket:** `story.bucket={item,like,vendors:{npc:{under,caught,clean}},neighbours}`. Flag `bucket_<npc>` = money owed (0 = settled), `bucketcaught_<npc>` = day.
+**Shifts and meals:** two paid shifts a day, a third after a meal (flags shiftday, shifts, fed). Being poor never costs anything else.
+**Test:** `node tests/story_check.mjs [size]` plays every story to every ending, also with every check failed and no money at all.

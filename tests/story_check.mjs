@@ -13,7 +13,7 @@ const SK=['talk','wits','nimble','craft'],BIG={size:1};
 /* how to reach each ending: main quest, and the nodes that lead to exactly one of them */
 const PLAN={
   tap:{main:'water',ends:{repair:100,mains:110,sale:120,shut:130},hub:'npc:ng/floor',steer:{'npc:ng/repair':100,'npc:ng/mains':110,'npc:ng/sale':120,'npc:ng/shut':130}},
-  address:{main:'ad_address',ends:{register:100,hide:110,careof:120},hub:'npc:kayan/decide',steer:{'npc:kayan/e100':100,'npc:kayan/e110':110,'npc:kayan/e120':120}}};
+  address:{main:'ad_address',ends:{register:100,hide:110,careof:120},hub:'npc:kayan/decide',steer:{'npc:kayan/reg':100,'npc:kayan/hid':110,'npc:kayan/car':120}}};
 const nodesOf=o=>o.nodes||{node:o.node};
 const holdersOf=s=>[...Object.entries(s.npcs).map(([id,n])=>['npc',id,n]),...Object.entries(s.objects).map(([id,o])=>['obj',id,o])];
 
@@ -33,30 +33,29 @@ function statics(sid,story){const{items,quests,npcs,objects,backgrounds}=story,s
     for(const n in N)if(!used.has(n))E(at,'node never linked',n)}
   for(const l of[npcs,objects]){const seen={};for(const[id,o]of Object.entries(l)){const s=o.place+o.slot;if(seen[s])E('shared slot',s,seen[s],id);seen[s]=id}}
   for(const[id,q]of Object.entries(quests)){if(sid!='tap'&&!id.startsWith('ad_'))E('quest id prefix',id);for(const d of q.done)if(!q.stages[d])E(id,'done stage',d);for(const s in q.stages)if(!q.done.includes(+s)&&!q.where?.[s])E(id,'no place for stage',s)}
-  for(const b of backgrounds){const v=SK.map(k=>b.skills[k]);if(v.reduce((a,c)=>a+c)!=12||v.some(x=>x<1||x>6))E('skills',b.id);for(const i in b.items)if(!items[i])E('bg item',b.id,i)}
+  for(const b of backgrounds){const v=SK.map(k=>b.skills[k]);if(v.reduce((a,c)=>a+c)!=12||v.some(x=>x<1||x>6))E('skills',b.id);for(const i in b.items||{})if(!items[i])E('bg item',b.id,i)}
   const jobs=mainSrc.match(/const JOB=\{.*\}/);if(jobs)for(const j of[...jobs[0].matchAll(/'([^']+)'/g)].map(m=>m[1]).concat('Food cart owner'))if(!story.small.byJob[j])E('no small talk for',j);
   for(const r of story.rumours){const l=r.lead;if(!l||!(l.place||l.npc||l.item))E('rumour without lead',r.text.slice(0,40));else{if(l.place&&!PLACES.includes(l.place))E('lead place',l.place);if(l.npc&&!npcs[l.npc])E('lead npc',l.npc);if(l.npc&&l.place&&npcs[l.npc]?.place!=l.place)E('lead npc is elsewhere',l.npc,l.place);if(l.item&&!items[l.item])E('lead item',l.item);
     if(l.place&&!H.some(([,,o])=>o.place==l.place))E('lead to an empty place',l.place)}
     if(sid=='tap'&&r.id&&!src.includes(`found('${r.id}'`)&&!src.includes(`'l_${r.id}'`))E('lead without pay-off',r.id)}
-  const set=new Set([...src.matchAll(/(?:setFlag|once)\('(\w+)'/g)].map(m=>m[1])),dyn=/^(vote_|t_|c_|gift_|home_|bucket|work_|l_|ks_)/;for(const[,f]of src.matchAll(/flag\('(\w+)'\)/g))if(!set.has(f)&&!dyn.test(f))E('flag read but never set',f);
+  const set=new Set([...src.matchAll(/(?:setFlag|once|heard)\('(\w+)'/g)].map(m=>m[1])),dyn=/^(vote_|t_|c_|gift_|home_|bucket|work_|l_|ks_)/;for(const[,f]of src.matchAll(/flag\('(\w+)'\)/g))if(!set.has(f)&&!dyn.test(f))E('flag read but never set',f);
   if(sid!='tap')for(const f of set)if(!f.startsWith('ad_'))E('flag prefix',f);
   if(story.bucket){const l=[...story.bucket.neighbours,...Object.values(story.bucket.vendors).flatMap(v=>[...v.under,...v.caught,...v.clean])];for(const x of l)if(x.length>130)E('bucket line too long',x);for(const v in story.bucket.vendors)if(!npcs[v]?.shop)E('bucket vendor',v)}
-  for(const[id,f]of Object.entries(story.fates||{})){if(!stories.tap.npcs[id])E('fate of unknown person',id);if(!['stayed','retired','moved','handed'].includes(f.fate)||!f.line)E('fate',id);if(f.to&&!npcs[f.to])E('fate goes to nobody',id);if(['stayed','retired'].includes(f.fate)&&f.here!==false&&!npcs[id])E('fate says here',id)}
   if(plan)for(const e of Object.values(plan.ends))if(!quests[plan.main].done.includes(e))E('ending',e)}
 
 /* ---- mock engine: same order as rpg.js (text, then do, then options) ---- */
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const visited={},stagesSeen=new Set;
 function game(sid,story,bgId,seed,mode,past){
-  const{items,quests,npcs,objects,backgrounds}=story,plan=PLAN[sid],seen=visited[sid]??=new Set,broke=mode=='broke',master=mode=='master';
-  const R=rng(seed),b=backgrounds.find(x=>x.id==bgId),S={bg:bgId,money:master?900:broke?0:b.money,day:1,items:{...b.items},q:{},f:{},like:{},sk:Object.fromEntries(SK.map(k=>[k,master?10:b.skills[k]])),gifts:{}},cnt={};
-  const Q=q=>quests[q]||err(sid,'unknown quest',q),I=i=>items[i]||err(sid,'unknown item',i),N=n=>npcs[n]||err(sid,'unknown npc',n);
+  const{items,quests,npcs,objects,backgrounds}=story,plan=PLAN[sid]||{steer:{}},seen=visited[sid]??=new Set,broke=mode=='broke',master=mode=='master';
+  const R=rng(seed),b=backgrounds.find(x=>x.id==bgId),S={bg:bgId,money:master?900:broke?0:b.money??150,day:1,items:{...(b.items||(past?.parent?{teatin:1,bandage:1}:{}))},q:{},f:{},like:{},sk:Object.fromEntries(SK.map(k=>[k,master?10:b.skills[k]])),gifts:{}},cnt={};
+  const Q=q=>quests[q]||sid=='free'||err(sid,'unknown quest',q),I=i=>items[i]||err(sid,'unknown item',i),N=n=>npcs[n]||err(sid,'unknown npc',n);
   const g={stage:q=>(Q(q),S.q[q]||0),setStage(q,n){if(!Q(q)?.stages[n])err(sid,'unknown stage',q,n);if(n<=(S.q[q]||0))return;if(quests[q].done.includes(S.q[q]))err(sid,'finished quest moved',q,S.q[q],n);S.q[q]=n;stagesSeen.add(sid+q+n)},
     has:(i,n=1)=>(I(i),(S.items[i]||0)>=n),give(i,n=1){I(i);S.items[i]=(S.items[i]||0)+n;if(!(items[i].value>0)&&S.items[i]>1)err(sid,'duplicate quest item',i)},take(i,n=1){if(!g.has(i,n))return false;S.items[i]-=n;return true},
     get money(){return S.money},pay(n){if(S.money<n)return false;S.money-=n;return true},earn(n){if(!(n>0))err(sid,'earn',n);if(!broke)S.money+=n},flag:k=>S.f[k]??false,setFlag(k,v=true){S.f[k]=v},
     skill:k=>SK.includes(k)?Math.floor(S.sk[k]+1e-6):err(sid,'skill',k),train(k,a=.1){if(!SK.includes(k)||!(a>0))err(sid,'train',k,a);S.sk[k]=Math.min(10,S.sk[k]+a)},like:n=>(N(n),S.like[n]??50),addLike(n,a){if(!Number.isFinite(a))err(sid,'addLike',n,a);S.like[n]=Math.max(0,Math.min(100,g.like(n)+a))},
-    name:'Tester',get bg(){return S.bg},place:null,sleep(){S.day++},get day(){return S.day},past};
-  const txt=(t,at)=>{const s=typeof t=='function'?t(g):t;if(typeof s!='string'||!s.trim()||/undefined|NaN|\[object|\*|null/.test(s))err(sid,'bad text',at,s);return s};
+    name:'Tester',get bg(){return S.bg},place:null,sleep(){S.day++},get day(){return S.day},...past};
+  const txt=(t,at)=>{const s=typeof t=='function'?t(g):t;if(typeof s!='string'||!s.trim()||/undefined|NaN|\[object|\*|null|~/.test(s))err(sid,'bad text',at,s);return s};
   const pass=x=>!x.if||x.if(g);
   const pick=(l,key,noise)=>{let best=null,bs=1e9;for(const o of l){const s=noise?R():(cnt[key(o)]||0)+R()*.9;if(s<bs)bs=s,best=o}if(best)cnt[key(best)]=(cnt[key(best)]||0)+1;return best};
   function run(h,at,id,target,noise){const N=nodesOf(h),st=o=>plan.steer[at+'/'+o.to];for(let i=0;i<60&&id!=null;i++){const n=N[id],k=at+'/'+id;seen.add(k);txt(n.text,k);n.do?.(g);
@@ -79,11 +78,23 @@ function game(sid,story,bgId,seed,mode,past){
 
 /* ---- playthroughs ---- */
 const stat={};let seed=1,worst=0;const pasts=[];
-const pastOf=(G,k)=>({name:'Mei',relation:['child','sibling','ward'][k%3],end:G.S.q.water,stages:{...G.S.q},flags:{...G.S.f},likes:{...G.S.like},keepsakes:Object.keys(G.S.f).filter(f=>f.startsWith('ks_')).map(f=>({item:f.slice(3),line:G.S.f[f]}))});
+const say=(t,g)=>typeof t=='function'?t(g):Array.isArray(t)?say(t.find(x=>!x.if||x.if(g))?.text,g):t;
+const lastDays=[];
+function pastOf(G,k){const F=stories.tap.farewell,g=G.g,ks=F.keepsakes.filter(x=>!x.if||x.if(g)).filter((x,i)=>(i+k)%3).slice(0,3),fate={};lastDays.push(k);
+  const T=(t,at)=>{const v=say(t,g);if(typeof v!='string'||!v.trim()||/undefined|NaN|\[object|~/.test(v))err('farewell bad text',at,v);return v},P=(p,at)=>(typeof p=='function'?p(g):p).forEach(t=>T(t,at));
+  for(const f of['ask','notice','tableIntro','tableEmpty','key'])P(F[f],f);for(const r of['child','sibling','ward'])P(F.later[r],r);
+  for(const t of F.table){if(!stories.tap.npcs[t.npc])err('table npc',t.npc);T(t.dish,'dish');T(t.text,'table '+t.npc)}
+  for(const x of F.keepsakes){if(x.item&&!stories.tap.items[x.item])err('keepsake item',x.item);if(x.lines.length!=3)err('keepsake lines',x.id);x.lines.forEach(l=>T(l,x.id))}if(!ks.length)err('no keepsake');
+  const rem=F.remembered.filter(x=>!x.if||x.if(g)).slice(0,3);if(rem.length<3)err('too little remembered');rem.forEach(x=>T(x.text,x.id));
+  for(const id in stories.tap.npcs){const f=F.fates[id]?.find(x=>!x.if||x.if(g));if(!f){err('no fate',id);continue}T(f.text,'fate '+id);if(!['stayed','upstairs','away','handed'].includes(f.id))err('fate id',id,f.id);fate[id]=f.id;
+    const a=stories.address;if(a){const here=!!a.npcs[id],kid=Object.values(a.npcs).some(n=>n.childOf==id);if(['stayed','upstairs'].includes(f.id)&&!here&&!['kwok','fung'].includes(id))err('fate says here, story 2 does not',id);if(f.id=='away'&&here)err('fate says gone, story 2 disagrees',id);if(f.id=='handed'&&!kid)err('nobody took over from',id)}}
+  if(!F.fates.kwok||JSON.stringify(F.facts(g)).includes('null'))err('facts');if(!stories.tap.ends[g.stage('water')])err('ending has no name');
+  const has=id=>ks.some(x=>x.id==id||x.item==id);
+  return{parent:{name:'Mei',end:g.stage('water'),ending:stories.tap.ends[g.stage('water')]?.name,relation:null,days:g.day,facts:F.facts(g),remembered:rem.map(x=>x.id)},heir:{relation:['child','sibling','ward'][k%3],trait:null},gen:2,elder:['Mei'],fate:id=>fate[id],keepsake:has}}
 function walk(sid,story){const plan=PLAN[sid],qids=Object.keys(story.quests),bgs=story.backgrounds;
   const finish=(G,target,label,only)=>{let i=0;const want=only||qids;for(;i<15000&&!want.every(G.done);i++)G.step(target,false,false,i%2000>=600);worst=Math.max(worst,i);
     const bad=want.filter(q=>!G.done(q));if(bad.length)err('STUCK',sid,label,bad.map(q=>q+'@'+G.S.q[q]).join(' '));else if(target!=null&&G.S.q[plan.main]!=target)err('WRONG END',sid,label,G.S.q[plan.main]);stat[sid+' '+label]=(stat[sid+' '+label]||0)+1};
-  let n=0;const P=()=>sid=='tap'?undefined:pasts[n++%pasts.length];
+  let n=0;const P=()=>sid=='tap'?undefined:n%11==10?(n++,undefined):pasts[n++%pasts.length];
   for(const[name,end]of Object.entries(plan.ends))for(const b of bgs)for(let k=0;k<SIZE;k++){
     for(const mode of['pass','fail','rand','master']){const G=game(sid,story,b.id,seed++,mode,P());finish(G,end,`${mode}/${name}`);if(sid=='tap'&&k<2&&!qids.some(q=>!G.done(q)))pasts.push(pastOf(G,pasts.length))}
     // all checks fail and there is never any money: the main quest must still end as chosen
@@ -99,5 +110,8 @@ function walk(sid,story){const plan=PLAN[sid],qids=Object.keys(story.quests),bgs
   const text=(SRC[sid]||'').replace(/\/\*[\s\S]*?\*\//g,''),words=[...text.matchAll(/'((?:[^'\\\n]|\\.){12,})'/g)].reduce((a,m)=>a+m[1].split(/\s+/).length,0);
   console.log(sid+':',Object.keys(story.npcs).length,'people,',Object.keys(story.objects).length,'objects,',Object.keys(story.items).length,'items,',qids.length,'quests,',story.rumours.length,'rumours, about',words,'words')}
 for(const[sid,story]of Object.entries(stories)){statics(sid,story);walk(sid,story)}
-if(stories.address){const a=stories.tap.items,b=stories.address.items;if(a!==b)err('the stories do not share one item table')}
+if(stories.address){if(stories.tap.items!==stories.address.items)err('the stories do not share one item table');
+  const k=new Set(stories.tap.farewell.keepsakes.map(x=>x.id));for(const[,x]of SRC.address.matchAll(/'(k_\w+)'/g))if(!k.has(x))err('unknown keepsake',x);
+  for(const n of Object.values(stories.address.npcs))if(n.childOf&&!stories.tap.npcs[n.childOf])err('childOf',n.name);
+  const fr=mod.free,G=game('free',fr,'clerk',5,'rand',pasts[0]);for(let i=0;i<4000;i++)G.step(null,true,false,i%600>300);if(Object.keys(G.S.q).length)err('free story started a quest');console.log('free: day',G.g.day,'money',G.g.money)}
 console.log(stat,'longest run',worst,'steps');if(errs.size){console.error([...errs].slice(0,50).join('\n'));console.error(errs.size+' problems');process.exit(1)}console.log('story ok');

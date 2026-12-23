@@ -1,12 +1,13 @@
 // Camera, movement and picking. The rig is a modern third-person one: free look, over the shoulder, never inside a wall.
 import * as T from 'three';
+import {SIGNS} from './city.js';
 const {sin,cos,PI,abs,min,max,hypot,atan2,exp,tan}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ease=(k,dt)=>1-exp(-k*dt),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-const UP=new T.Vector3(0,1,0),DOWN=new T.Vector3(0,-1,0),LIFT=[0,.38,-.3,-.55];
+const UP=new T.Vector3(0,1,0),DOWN=new T.Vector3(0,-1,0),H28=2.8,TABLE=.86,LIFT=[0,.38,-.3,-.55];
 export const DEFAULTS={sensitivity:1,invertY:false,alwaysRun:false,mouseLook:'capture',shoulder:'auto',fov:64,recentre:true,reducedMotion:false};
 export class Control{
-  constructor({canvas,cam,settings=DEFAULTS,onAct=()=>{},onMenu=()=>{}}){Object.assign(this,{canvas,cam,set:settings,onAct,onMenu});
+  constructor({canvas,cam,settings=DEFAULTS,onAct=()=>{},onMenu=()=>{},listen=true}){Object.assign(this,{canvas,cam,set:settings,onAct,onMenu});
     this.yaw=0;this.pitch=.12;this.zoom=2.9;this.len=2.9;this.side=1;this.off=0;this.lift=this.liftT=0;this.v=0;this.y=0;this.fov=settings.fov;this.idle=9;this.talk=0;this.enabled=true;this.ptr=null;this.hold=0;
-    this.d=new T.Vector3();this.r=new T.Vector3();this.o=new T.Vector3();this.p=new T.Vector3();this.q=new T.Vector3();this.e=new T.Euler(0,0,0,'YXZ');this.ray=new T.Vector3();this.listen()}
+    this.d=new T.Vector3();this.r=new T.Vector3();this.o=new T.Vector3();this.p=new T.Vector3();this.q=new T.Vector3();this.e=new T.Euler(0,0,0,'YXZ');this.ray=new T.Vector3();if(listen)this.listen()}
   get locked(){return document.pointerLockElement===this.canvas}
   get firstPerson(){return this.zoom<.75}
   look(dx,dy){const k=.0024*this.set.sensitivity;this.yaw=wrap(this.yaw-dx*k);this.pitch=clamp(this.pitch+dy*k*(this.set.invertY?-1:1),-1.15,1.2);this.idle=0}
@@ -41,7 +42,7 @@ export class Control{
         this.mx=sin(t);this.mz=cos(t)}else s.turn*=exp(-dt*7);
     const mx=this.mx||0,mz=this.mz||0,x0=s.x,z0=s.z,at=(x,z,y)=>{const q={x,z,y};city.collide(q,.22);q.y=city.floorY(q.x,q.z,y);return q.y===null||city.space(q.x,q.y+.5,q.z)==-2?null:q};
     // short steps, so that nothing thin is ever stepped through at a low frame rate
-    let left=this.v*dt;for(let n=0;left>1e-5&&n<8;n++){const k=min(left,.09);left-=k;let b=at(s.x+mx*k,s.z+mz*k,s.gy),got=b?(b.x-s.x)*mx+(b.z-s.z)*mz:-1;
+    let left=this.freeing?0:this.v*dt;for(let n=0;left>1e-5&&n<8;n++){const k=min(left,.09);left-=k;let b=at(s.x+mx*k,s.z+mz*k,s.gy),got=b?(b.x-s.x)*mx+(b.z-s.z)*mz:-1;
       if(got<k*.6&&m){let best=null,bg=max(got,0)+k*.08;
         // an edge with nothing to push against: slide along it
         if(!b)for(const a of[.5,-.5,1,-1,1.4,-1.4]){const q=at(s.x+(mx*cos(a)+mz*sin(a))*k*cos(a),s.z+(mz*cos(a)-mx*sin(a))*k*cos(a),s.gy);if(!q)continue;const g=(q.x-s.x)*mx+(q.z-s.z)*mz;if(g>bg){bg=g;best=q}}
@@ -119,7 +120,7 @@ export class Control{
         if(!best||sc>best.sc)best={sc,p:P.clone(),sp,ok:true}}
     if(!best){const L=this.boom(this.o.set(s.x,hy+.12,s.z),v.set(sin(ang+PI),.12,cos(ang+PI)).normalize().clone(),1.2,city);best={p:new T.Vector3(s.x,hy+.12,s.z).addScaledVector(v.set(sin(ang+PI),.12,cos(ang+PI)).normalize(),L),sp:0,ok:false}}
     // aim between the heads, a little low, so that they stand above the words
-    const p=best.p,as=atan2(s.x-p.x,s.z-p.z),at=best.ok?as+wrap(atan2(t.x-p.x,t.z-p.z)-as)/2:ang,D=max(.6,hypot(mx-p.x,mz-p.z)),need=2*Math.atan(tan(min(1.2,best.sp/2+.2/D+.08))/A)*180/PI;best.fov=clamp(max(need,this.set.fov-14),36,82);
+    const p=best.p,as=atan2(s.x-p.x,s.z-p.z),at=best.ok?as+wrap(atan2(t.x-p.x,t.z-p.z)-as)/2:ang,D=max(.6,hypot(mx-p.x,mz-p.z)),need=2*Math.atan(tan(min(1.2,best.sp/2+.2/D+.08))/A)*180/PI;best.fov=clamp(max(need,this.set.fov-14,2*Math.atan(abs(hy-ty)/2/max(.5,D-.35)/.42)*180/PI),36,86);
     const drop=tan(best.fov*PI/360)*.42;best.q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,v.set(p.x+sin(at)*D,my-drop*D,p.z+cos(at)*D),UP));best.t={x:t.x,z:t.z};best.sx=s.x;best.sz=s.z;return best}
 
   /* ---------- what is under the pointer (or the aiming dot): people and things first, then the city itself */
@@ -128,6 +129,15 @@ export class Control{
       let lo=1e9,at=0;for(let i=0;i<=4;i++){const py=t.y+t.h*i/4,dx=t.x-o.x,dy=py-o.y,dz=t.z-o.z,k=dx*v.x+dy*v.y+dz*v.z;if(k<.2)continue;const m=hypot(dx-v.x*k,dy-v.y*k,dz-v.z*k);if(m<lo){lo=m;at=k}}
       const r=t.r+at*.012;if(lo<r&&at-t.r*.5+lo*.4<bt){bt=at-t.r*.5+lo*.4;best=t}}
     const reach=(X,Z)=>hypot(X-s.x,Z-s.z);if(best)return{...best.hit,target:true,dist:bt,reach:reach(best.x,best.z),at:[best.x,best.y+best.h*.8,best.z]};
+    const near=this.through(o,v,lim,s,w.city);if(near){const at=[o.x+v.x*near.t,o.y+v.y*near.t,o.z+v.z*near.t];return{...near.hit,dist:near.t,reach:reach(at[0],at[2]),at}}
     const P=[o.x+v.x*lim,o.y+v.y*lim,o.z+v.z*lim];return{...(lim>=15.9&&v.y>.05?{kind:'sky'}:w.city.describe(P,[v.x,v.y,v.z])),dist:lim,reach:hypot(P[0]-s.x,P[2]-s.z),at:P}}
+  // what the ray meets on its way that the camera feeler passes through: open doorways and furniture
+  through(o,v,lim,s,c){const here=c.space(s.x,(s.gy||0)+.1,s.z),lv=y=>y*H28;let best=null;
+    const door=(F,y0,hit,out)=>{const vn=v.x*F.nx+v.z*F.nz;if(abs(vn)<.05)return;const a=F.at(0,0,0),t=-((o.x-a[0])*F.nx+(o.z-a[2])*F.nz)/vn;if(t<.15||t>lim+.12||best&&t>best.t)return;const y=o.y+v.y*t-y0;if(y<.05||y>2.2)return;const b=F.at(1,0,0),u=(o.x+v.x*t-a[0])*(b[0]-a[0])+(o.z+v.z*t-a[2])*(b[2]-a[2]);if(u<.8||u>2)return;if(out!=vn>0)return;best={t,hit:out?{...hit,out:true,name:'the way out'}:hit}};
+    for(const r of c.rooms){const dx=r.door[0]-o.x,dz=r.door[1]-o.z,y0=lv(r.level);if(dx*dx+dz*dz>(lim+2)**2||o.y<y0-3||o.y>y0+5)continue;door(r.F,y0,{kind:'door',room:r.id,open:true,name:r.place&&c.places[r.place]?c.places[r.place].name:r.kind=='flat'?'a flat':r.sign>=0?SIGNS.h[r.sign][1]:'a workshop'},here===r.id)}
+    for(const h of c.houses)if(h.G&&o.y<5&&hypot((h.x+.5)*H28-o.x,(h.z+.5)*H28-o.z)<lim+3)door(h.G,0,{kind:'door',house:h.i,open:true,name:h.name||'a side house'},here===100000+h.i*16);
+    // knee-high to table-high things in the room; from above the ray must dip below the table top
+    const end=best?best.t:lim;for(let t=.3;t<end;t+=.08){const x=o.x+v.x*t,y=o.y+v.y*t,z=o.z+v.z*t,r=c.rooms[c.space(x,y,z)];if(!r)continue;const h=y-lv(r.level);if(h>TABLE||h<.04)continue;const a=r.F.at(0,0,0),n=(x-a[0])*r.F.nx+(z-a[2])*r.F.nz;if(n>-.3)continue;const q={x,z,y:lv(r.level)};c.collide(q,.01);if(hypot(q.x-x,q.z-z)>.012)return{t,hit:{kind:'furniture',room:r.kind}}}
+    return best}
   aim(){this.hit=this.locked||this.firstPerson||!this.ptr?this.pick(innerWidth/2,innerHeight/2):this.pick(...this.ptr);return this.hit}
 }
