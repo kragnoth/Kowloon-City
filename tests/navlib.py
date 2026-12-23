@@ -20,7 +20,7 @@ def session(fn,w=1200,h=720,hash='#test',touch=False,storage=None,**k):
             else:r.abort()
         pg.route('**/fonts.g*/**',font)
         if storage:pg.add_init_script('for(const[k,v]of Object.entries(%s))localStorage.setItem(k,v)'%storage)
-        pg.goto(f'http://127.0.0.1:{PORT}/'+hash);pg.wait_for_function("document.getElementById('msg').style.display=='none'",timeout=90000);fn(pg);b.close()
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html'+hash);pg.wait_for_function("document.getElementById('msg').style.display=='none'",timeout=90000);fn(pg);b.close()
 def shot(pg,n):
     p=f'/tmp/{n}.png';pg.screenshot(path=p);return p
 STEP="(n)=>{for(let i=0;i<n;i++)W.step(.033);W.render()}"

@@ -172,7 +172,7 @@ def face(P):
             if r==19:x=[13.5,13,12,8,0][k];s_=[424,432,440,447,450][k]
             if r in(8,11) and k==0:x+=cb*.25
             if k==4:x=0.
-            if r<9:z_=1-(.035 if k>1 or r<4 else .012);x*=z_;s_=440+(s_-440)*z_    # stay inside the hair
+            if r<9:z_=1-(.065 if k in(1,2,3) and r in(1,2) else .035 if k>1 or r<4 else .012);x*=z_;s_=440+(s_-440)*z_    # stay inside the hair
             for sg in(1,-1):q[C[r,sg*(9+k)]]=[x*sg,y,s_]
     q[TP['top']]=[0,185.,435]
     # eyeballs
@@ -451,6 +451,9 @@ FACES={
 15:dict(sex=0,h='n',age=.60,seed=14,w=.045,cb=1.5,cf=-.1,jw=.05,mono=1,puff=.5,eo=-.2,nb=.3,nw=.1,mous=.65,mousc=(92,84,80),brow=(64,56,54),ruddy=.9,stub=.2,et=.3,mw=.05,naso=.4),
 16:dict(sex=0,h='c',age=.22,seed=15,w=.065,cf=1.7,jw=.12,cw=.10,cl=-.8,nw=.12,nb=-.6,nl=-.6,puff=.9,eo=-.14,ew=-.06,mono=1,bt=-.15,ba=-.1,stub=.10,ml=.25,mw=-.06,ruddy=.5,eout=.2),
 17:dict(sex=0,h='c',age=.42,seed=16,w=-.05,cf=-1.1,cb=.6,jw=-.03,cl=2.4,cp=.5,nl=1.2,nb=.9,nt=.5,hump=.6,bt=.12,by=.4,eo=-.14,lid=-.7,stub=.6,scar=[(-24.5,224),(-23.2,229),(-22.6,234)],mw=.05,mu=-.2),
+29:dict(sex=0,h='n',age=.08,seed=41,w=.03,cb=1.2,cf=.1,jw=.03,cw=.02,nb=.4,nw=.07,nt=.2,mono=1,puff=.3,eo=-.04,et=.3,bt=.22,ba=-.05,ruddy=.8,ml=.2,mw=.04,stub=.1,lip=(150,90,82)),
+30:dict(sex=1,h='n',age=.06,seed=42,w=.03,cb=1.3,cf=.3,jw=.0,nb=.2,nw=.05,mono=1,puff=.25,eo=.06,et=.4,bt=.06,ba=.2,ruddy=1.,ml=.25,mw=.03,lip=(166,88,84),moles=[(12,275,.55)]),
+31:dict(sex=0,h='e',age=.10,seed=43,w=-.02,nb=2.1,nt=1.2,nl=.7,so=1.1,br=.6,by=.5,fold=.8,eo=.02,brow=(104,74,48),bt=.1,ruddy=.9,freck=.6,mu=-.25,cl=1.2,cw=.02,cp=.4,jw=-.02,stub=.14,un=(5,2,1),lip=(170,104,96)),
 28:dict(sex=0,h='c',age=.34,seed=40,w=.015,cf=.15,cb=.8,jw=.13,cw=.18,cp=1.1,cl=.8,br=.7,bt=.38,ba=.25,nw=.08,nt=.5,nb=.5,mono=1,eo=.04,mous=1.,mousw=.10,curl=1,stub=.2,ml=.2,ruddy=.4,mc=.5),
 4:dict(sex=1,h='c',age=.02,seed=23,cf=.5,jw=-.06,cw=-.08,cl=-.6,eo=.20,ew=.04,fold=.6,nb=-.2,nl=-.4,nu=.4,nt=-.3,ba=.2,bt=-.18,blush=.45,ml=.2,lip=(172,98,92),gloss=.4),
 5:dict(sex=1,h='c',age=.22,seed=24,w=-.02,cf=-.1,cb=.4,jw=-.05,cw=-.06,eo=.06,fold=.75,nb=.3,ba=.4,bt=-.28,liner=.35,blush=.3,lip=(166,82,78),lipa=.88,mu=.05,ml=.1),
@@ -460,7 +463,7 @@ FACES={
 19:dict(sex=1,h='c',age=1.,seed=28,w=.0,cf=-1.0,cb=1.0,jw=.0,nl=.9,nw=.1,brow=(188,170,152),bt=-.45,bs=.9,bag=1.1,so=.6,eo=-.2,et=-.6,mu=-.6,ml=-.5,mp=-1.,ear=.12,cl=.2,ba=.1),
 20:dict(sex=1,h='s',age=.16,seed=29,w=-.02,nb=1.8,nt=.8,nl=.6,hump=.3,so=.7,fold=1.,lid=.5,eo=.32,ew=.08,bt=.16,ba=.6,bin=.4,liner=.75,mu=.25,ml=.35,lip=(142,72,72),lipa=.85,jw=-.05,cl=.3,un=(-3,-3,-3)),
 21:dict(sex=1,h='m',age=.08,seed=30,w=.015,cf=.4,cb=.6,nw=.18,nb=-.5,nl=-.4,mu=.4,ml=.45,mp=.6,mw=.05,eo=.18,fold=.85,bt=-.05,ba=.3,blush=.35,cp=-.2,lip=(164,84,80),gloss=.6),
-22:dict(sex=1,h='e',age=.42,seed=31,w=-.02,nb=2.2,nt=1.3,nl=.6,nu=.4,so=1.0,by=.2,fold=.8,eo=.04,brow=(128,94,66),bt=-.25,ba=.5,freck=.8,ruddy=.9,mu=-.3,ml=-.1,cl=1.2,shadow=.5,shc=(96,116,136),lip=(178,92,88),lipa=.8,un=(5,2,1)),
+22:dict(sex=1,h='e',age=.26,seed=31,w=-.02,nb=2.2,nt=1.3,nl=.6,nu=.4,so=1.0,by=.2,fold=.8,eo=.04,brow=(128,94,66),bt=-.25,ba=.5,freck=.8,ruddy=.9,mu=-.3,ml=-.1,cl=1.2,shadow=.5,shc=(96,116,136),lip=(178,92,88),lipa=.8,un=(5,2,1)),
 23:dict(sex=1,h='c',age=.32,seed=32,w=-.01,cb=.7,cf=-.1,jw=-.02,ba=.9,bt=-.2,eo=.12,et=.3,fold=.8,liner=.9,shadow=.65,shc=(120,82,112),blush=.85,lip=(178,48,52),lipa=.95,gloss=.8,mu=.15,ml=.2,nb=.4,moles=[(10.6,267,.6)]),
 24:dict(sex=1,h='x',age=.18,seed=33,w=.0,jw=.05,cw=.06,cp=.3,nb=1.1,nt=.4,so=.4,fold=.8,eo=.1,freck=.4,brow=(82,56,40),bt=.12,ba=.35,ml=.3,mw=.05,lip=(166,96,88)),
 25:dict(sex=1,h='m',age=.56,seed=34,w=.03,cf=.6,cb=.6,nw=.18,nb=-.3,mu=.15,ml=.25,mw=.04,fold=.7,eo=-.02,bt=.05,brow=(58,48,46),bag=.5,lip=(140,78,74),naso=.3),

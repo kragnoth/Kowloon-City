@@ -51,7 +51,7 @@ export class Control{
         if(best)b=best}
       if(!b)break;s.x=b.x;s.z=b.z;s.gy=b.y}
     // safety net: held stick, no ground covered, and truly boxed in (not just facing a wall): glide to the nearest open spot
-    if(m&&!this.freeing){const a=this.anchor;if(!a||hypot(s.x-a.x,s.z-a.z)>.3||abs(s.gy-a.y)>.5)this.anchor={x:s.x,z:s.z,y:s.gy,t:0,h:[0,0,0,0]};else{a.t+=dt;a.h[Math.round(atan2(mx,mz)/PI*2+4)%4]+=dt;const all=a.h.filter(q=>q>.35).length>2;if(a.t>1.5){a.t=.75;if(all||!this.roomy(s.x,s.z,s.gy,city)){this.freeing=this.open_(s,city,all?.5:.15);a.h.fill(0)}}}}else if(!m)this.anchor=null;
+    if(m&&!this.freeing){const a=this.anchor;if(!a||hypot(s.x-a.x,s.z-a.z)>.3||abs(s.gy-a.y)>.5)this.anchor={x:s.x,z:s.z,y:s.gy,t:0,h:[0,0,0,0]};else{a.t+=dt;a.h[Math.round(atan2(mx,mz)/PI*2+4)%4]+=dt;const all=a.h.every(q=>q>.35);if(a.t>1.5){a.t=.75;if(all||!this.roomy(s.x,s.z,s.gy,city)){this.freeing=this.open_(s,city,all?.5:.15);a.h.fill(0)}}}}else if(!m)this.anchor=null;
     if(this.freeing){const g=this.freeing,dx=g.x-s.x,dz=g.z-s.z,l=hypot(dx,dz),k=min(l,1.6*dt);if(l>1e-4){s.x+=dx/l*k;s.z+=dz/l*k}s.gy=g.y;if(l<=k+1e-4){this.freeing=null;this.anchor=null;this.freed=(this.freed||0)+1}}
     const real=min(hypot(s.x-x0,s.z-z0)/max(dt,1e-4),this.v);this.vx=(s.x-x0)/max(dt,1e-4);this.vz=(s.z-z0)/max(dt,1e-4);
     // the legs keep to the ground actually covered: no treading on the spot against a wall
@@ -59,7 +59,7 @@ export class Control{
     const y0=s.y||0,gap=s.gy-y0;s.y=y0+clamp(gap,-(3.4+abs(gap)*12)*dt,(3.4+abs(gap)*12)*dt);const vy=(s.y-y0)/max(dt,1e-4);s.climb=(s.climb||0)+(clamp(vy/.8,-1,1)*(s.spd>.2?1:0)-(s.climb||0))*ease(8,dt);return{vy,moving:m>0,running:m>0&&run}}
 
   // can one walk at least .7 m from here, by any path?
-  roomy(x,z,y,city){const G=.09,st=[[x,z,y]],seen=new Set(['0,0']);for(let i=0;i<st.length&&i<420;i++){const[a,b,c]=st[i];if(hypot(a-x,b-z)>.7)return true;for(let k=0;k<8;k++){const q={x:a+cos(k*PI/4)*G,z:b+sin(k*PI/4)*G,y:c};city.collide(q,.22);const f=city.floorY(q.x,q.z,c);if(f===null||city.space(q.x,f+.5,q.z)==-2)continue;const K=Math.round((q.x-x)/.08)+','+Math.round((q.z-z)/.08);if(!seen.has(K)){seen.add(K);st.push([q.x,q.z,f])}}}return false}
+  roomy(x,z,y,city){const G=.09,st=[[x,z,y]],seen=new Set(['0,0']);for(let i=0;i<st.length&&i<420;i++){const[a,b,c]=st[i];if(hypot(a-x,b-z)>.7)return true;for(let k=0;k<8;k++){const q={x:a+cos(k*PI/4)*G,z:b+sin(k*PI/4)*G,y:c};city.collide(q,.22);const f=city.floorY(q.x,q.z,c);if(f===null||hypot(q.x-a,q.z-b)>G+.015||city.space(q.x,f+.5,q.z)==-2)continue;const K=Math.round((q.x-x)/.08)+','+Math.round((q.z-z)/.08);if(!seen.has(K)){seen.add(K);st.push([q.x,q.z,f])}}}return false}
   open_(s,city,r0){for(let r=r0;r<3.2;r+=.15)for(let k=0;k<16;k++){const q={x:s.x+cos(k*PI/8)*r,z:s.z+sin(k*PI/8)*r,y:s.gy};city.collide(q,.24);const f=city.floorY(q.x,q.z,s.gy);if(f!==null&&city.space(q.x,f+.5,q.z)!=-2&&this.roomy(q.x,q.z,f,city))return{x:q.x,z:q.z,y:f}}return null}
 
   /* ---------- feelers for the rig */

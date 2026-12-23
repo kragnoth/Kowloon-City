@@ -247,8 +247,9 @@ function attempt(seed,tryNo,mats){
         if(R.c(.65))for(let s=0;s<6;s++){const p=P(s/6),q2=P((s+1)/6),h=R.r(.05,.09);quad(2,[p[0],p[1]-h,p[2]],[q2[0],q2[1]-h,q2[2]],[q2[0],q2[1]+h,q2[2]],[p[0],p[1]+h,p[2]],tr('cable',.17,s*.17))}
         else{for(let s=0;s<4;s++){const p=P(.1+s*.2),q2=P(.1+s*.2+.16),h=R.r(.45,.8);pure(R.p([[1,1,1],[.95,.9,.85],[.85,.9,.95]]),()=>quad(7,[p[0]+.03,p[1]-h,p[2]+.03],[q2[0],q2[1]-h,q2[2]],q2,p,CL(),2,3))}tube(P(0),P(1),.008,'cable',.2,3)}}}
     deco('alley',{ox:x0,oz:z0},{F:L(mx,mz,ew?0:PI/2),covered:!!cover[i],across:ns||ew,level:0,square:inSq(x,z)});
-    // clutter hugging the walls
-    if(!inSq(x,z))DIR.forEach(([a,b],d)=>{if(cellFree(x+a,z+b)||room[I(x+a,z+b)]>=0||!R.c(.3))return;const u=R.r(-.9,.9),px=mx+a*(C/2-.28)+(b?u:0),pz=mz+b*(C/2-.28)+(a?u:0),k=R();if(k<.3)gas(px,pz);else if(k<.75){const s=R.r(.16,.24);crate(px,pz,s,0);if(R.c(.5))crate(px+R.r(-.04,.04),pz+R.r(-.04,.04),s*.85,R.r(-.3,.3),s*1.3)}else stool(px,pz,R()*3)});
+    // clutter hugging the walls, but never in front of a house door or inside something that already stands there
+    const busyAt=(X,Z,r)=>!!cols.get(I(floor(X/C),floor(Z/C)))?.some(b=>b[4]<.6&&b[5]>.1&&X+r>b[0]&&X-r<b[2]&&Z+r>b[1]&&Z-r<b[3]);
+    if(!inSq(x,z))DIR.forEach(([a,b],d)=>{if(cellFree(x+a,z+b)||room[I(x+a,z+b)]>=0||!R.c(.3))return;const u=R.r(-.9,.9),px=mx+a*(C/2-.28)+(b?u:0),pz=mz+b*(C/2-.28)+(a?u:0),k=R();if(taken.has(I(x+a,z+b))||busyAt(px,pz,.26))return;if(k<.3)gas(px,pz);else if(k<.75){const s=R.r(.16,.24);crate(px,pz,s,0);if(R.c(.5))crate(px+R.r(-.04,.04),pz+R.r(-.04,.04),s*.85,R.r(-.3,.3),s*1.3)}else stool(px,pz,R()*3)});
   }
   { // the square
     const X=(sq[0]+sq[2])/2*C,Z=(sq[1]+sq[3])/2*C;cart(X-3.1,Z-1.4,.25);cart(X+3.4,Z+1.9,-2.6);for(const[a,b]of[[-3.9,.1],[-2.6,.1],[-3.2,.6],[3.1,.6],[4,.8]])stool(X+a,Z+b,a);
@@ -417,7 +418,7 @@ function attempt(seed,tryNo,mats){
       if(!out){const r=rooms[sp];if(r){const l=cols.get(cellOf(x,z));if(l&&l.some(b=>x>b[0]-.1&&x<b[2]+.1&&z>b[1]-.1&&z<b[3]+.1&&b[5]>y-2&&b[2]-b[0]<2.4&&b[3]-b[1]<2.4&&b[2]-b[0]>.2&&b[3]-b[1]>.2))return{kind:'furniture',room:r.kind}}return{kind:'wall',finish:v>1.1?'plaster':'old paint',indoor:true}}
       const b=blk[k],s=b>=0?info[b].skin:1;if(f&&v>.6&&v<2.35&&solid[k])return{kind:'window',level:f};return{kind:'wall',finish:FIN[((s-1)%8)+1]||'plaster',mostly:s>8,level:f}},
     // one small object as its own mesh, lit where it stands
-    prop(look,at,spaceId){const s=['fusebox','notice','shrine','letterbox'].includes(look)?at.wall:at.surf;batch=new Map();const n0=lights.length;rm=spaceId;own='prop';R=rng(floor(s.x*31+s.z*17)+look.length);const F=L(s.x,s.z,s.yaw,s.y),a=F.at,w=(u0,v0,n0,u1,v1,n1,t=[1,1,1])=>pure(t,()=>box(F,2,u0,v0,n0,u1,v1,n1,tr('wood',abs(u1-u0)/2+.05,R()),tr('wood',.1))),c=(t,u0,v0,n0,u1,v1,n1)=>pure(t,()=>box(F,0,u0,v0,n0,u1,v1,n1,[.12,.12,.4,.35]));tint=[1,1,1];
+    prop(look,at,spaceId){const own_=look=='bed'&&rooms[spaceId],s=own_?P3(own_.F,1.1,-own_.D+.6):['fusebox','notice','shrine','letterbox'].includes(look)?at.wall:at.surf;batch=new Map();const n0=lights.length;rm=spaceId;own='prop';R=rng(floor(s.x*31+s.z*17)+look.length);const F=L(s.x,s.z,s.yaw,s.y),a=F.at,w=(u0,v0,n0,u1,v1,n1,t=[1,1,1])=>pure(t,()=>box(F,2,u0,v0,n0,u1,v1,n1,tr('wood',abs(u1-u0)/2+.05,R()),tr('wood',.1))),c=(t,u0,v0,n0,u1,v1,n1)=>pure(t,()=>box(F,0,u0,v0,n0,u1,v1,n1,[.12,.12,.4,.35]));tint=[1,1,1];
       const post=()=>{if(s.post){w(-.42,-1,-.06,-.36,1,-.02);w(.36,-1,-.06,.42,1,-.02)}};let r=.3;
       if(look=='fusebox'){post();box(F,5,-.45,-.05,-.02,.45,.95,.14,X5(12),tr('pipe',.05))}
       else if(look=='notice'){post();box(F,5,-.6,0,-.02,.6,1.0,.05,X5(15),tr('wood',.1))}
@@ -432,6 +433,7 @@ function attempt(seed,tryNo,mats){
       else if(look=='radio'){c([.42,.25,.16],-.2,0,-.08,.2,.24,.08);c([.85,.78,.6],-.17,.05,.08,.03,.19,.085);tube(a(.15,.24,0),a(.24,.55,0),.006,'gutter',.1,3)}
       else if(look=='kettle'){for(let i=0;i<8;i++){const e=i/8*2*PI,g=(i+1)/8*2*PI;pure([.75,.78,.78],()=>{quad(0,a(.12*cos(e),0,.12*sin(e)),a(.12*cos(g),0,.12*sin(g)),a(.09*cos(g),.17,.09*sin(g)),a(.09*cos(e),.17,.09*sin(e)),[.1,.1,.2,.2]);quad(0,a(.09*cos(e),.17,.09*sin(e)),a(.09*cos(g),.17,.09*sin(g)),a(0,.21,0),a(0,.21,0),[.1,.1,.2,.2])})}tube(a(.1,.08,0),a(.2,.17,0),.018,'gutter',.1,4);tube(a(-.08,.2,0),a(.08,.2,0),.01,'cable',.1,3)}
       else if(look=='kite'){pure([.9,.3,.22],()=>quad(0,a(-.35,.5,0),a(0,.05,.05),a(.35,.5,0),a(0,.95,-.05),[.1,.1,.3,.3]));tube(a(0,.05,.05),a(0,.95,-.05),.01,'gutter',.2,3)}
+      else if(own_)r=0; // every flat has its bed already
       else if(look=='bed'){w(-.95,0,-.4,.95,.32,.4);c([.35,.5,.6],-.92,.32,-.38,.92,.47,.38);c([.95,.92,.85],-.85,.47,-.3,-.45,.58,.3);r=0}
       else if(look=='cat'){const t=[.82,.55,.3];c(t,-.09,.1,-.18,.09,.27,.16);c(t,-.075,.24,.12,.075,.38,.27);for(const u of[-.07,.04])c(t,u,.38,.17,u+.03,.44,.21);for(const u of[-.08,.04])for(const n of[-.15,.09])c(t,u,0,n,u+.04,.12,n+.04);for(const u of[-.045,.025])c([.1,.1,.1],u,.31,.27,u+.02,.335,.275);tube(a(0,.24,-.17),a(.03,.5,-.27),.02,'cable',.1,4)}
       if(r&&!['radio','kettle','parcel','letterbox','fusebox','notice','shrine','cat'].includes(look))addC(s.x-r*.8,s.z-r*.8,s.x+r*.8,s.z+r*.8,s.y,s.y+1.2);

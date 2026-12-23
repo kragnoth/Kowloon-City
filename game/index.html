@@ -4,7 +4,8 @@
 <meta name="claude:search" content="A retro 3D role-playing game in a generated walled city of stacked flats, neon signs and wet alleys, inspired by Kowloon. The player creates a resident, climbs stairwells, crosses rooftops, talks to neighbours and settles their troubles through quests, trade and skill checks. Low-poly models with hand-painted textures in the manner of early 2000s console games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@900&display=swap">
-<link rel="stylesheet" href="rpg.css"><link rel="stylesheet" href="interact.css">
+<link rel="stylesheet" href="rpg.css">
+<link rel="stylesheet" href="family.css"><link rel="stylesheet" href="interact.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D view of the city"></canvas>
@@ -17,6 +18,7 @@
 <button id="menu">Menu<kbd>Esc</kbd></button>
 <button id="mini" aria-label="Open the map"><canvas id="map"></canvas><kbd>M</kbd></button>
 <div id="mark" aria-hidden="true"><i></i><b></b><span></span></div><div id="edge" aria-hidden="true"><i></i><span></span></div>
+<div id="dot" aria-hidden="true" hidden><i></i><span></span></div>
 <div id="low"><p id="hint" role="status" hidden></p><button id="prompt" hidden><kbd></kbd><span><b></b><small></small></span></button></div>
 <div id="stick"><i></i></div></div>
 <div id="ui"></div><div id="intro"><div id="introtext"></div><button id="introgo">Step inside</button></div><div id="msg">Stacking the flats…</div>

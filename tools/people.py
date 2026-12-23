@@ -162,6 +162,7 @@ def sculpt(m,si,fo):
                 ln_=(y-262)/(314-262);cxn=33-29*ln_;d+=nk*fr*((1.9 if not fem else 1.2)*e(x,cxn,5.5)*ss(268,280,y)-1.6*e(x,0,6)*ss(300,316,y)+(2.4 if not fem else .3)*e(x,0,5)*e(y,297,6)+1.8*e(y,322,4)*ss(5,12,x))+nk*bk*(-.9*e(x,0,6)+.8*e(x,12,7))
         elif g=='shoes':
             sx=z;d+=(y>960)*(1.6*e(sx,388,10)*(nn[:,1]>.2)-1.4*e(sx,410,8)*(nn[:,1]>.2)+1.6*e(y,1006,4)*(np.abs(nn[:,1])<.75)+1.2*e(sx,430,9)*(nn[:,1]>.2))
+        if g=='bshirt':d=np.where((ix>=m.col[0])&(ix<m.col[1]),1.2*ss(318,330,y),d*ss(322,350,y))   # the collar lies flat
         V[ix]+=nn*d[:,None]*SC;n=rn(V,F);N[ix]=n[ix]
     m.V=list(V);m.N=list(N)
 def rn(V,F):
@@ -210,7 +211,7 @@ def build(si):
         return q
     hd=lambda p:{'head':1}
     hq,hmo,hn=head({'sex':int(fem)});b=len(m.V);m.h0=b;pq=np.stack([hq[:,0],1010-hq[:,1],CZ-hq[:,2]],1)*SC
-    uvh=np.vstack([TP['uv'],np.stack([1920+TP['rc'][BI_,1]*11.5,1796+BC_*116],1)])
+    uvh=np.vstack([TP['uv'],np.stack([128+TP['rc'][BI_,1]*11.5,8+BC_*116],1)])
     for i in range(len(pq)):
         bd=i>=TP['n'];m.V.append(pq[i]);m.N.append(hn[i]);m.UV.append(uvh[i]);m.SL.append(3 if bd else 0);m.TM.append(2 if bd else [1,3,4][TP['k'][i]]);m.SI.append([BI['head'],0,0,0]);m.SW.append([1.,0,0,0])
     m.G['head']=(TP['tri'][:,[0,1,2]]+b).tolist();m.G['ears']=(TP['ear']+b).tolist();m.G['beard']=(BT_+b+TP['n']).tolist();m.nh=len(pq)
@@ -546,12 +547,16 @@ def build(si):
         y=1010-p[1]/SC;t=ss(600,802,y);an=np.arctan2(p[0],p[2]);k_=1+.045*t*np.cos(an*12);return np.array([p[0]*k_,p[1],p[2]*k_])
     m.loft('skirt','skirt',sk,24,Rc['cloth'],skw,'pants',2,cap=(0,0),post=pleat)
     # shirt collar: a stand round the neck folding into two pointed leaves that lie on the shirt
-    sl_=[0,.1,.24,.42,.6,.8,1];cs=[(1,q) for q in sl_]+[(-1,q) for q in sl_[-2::-1]];G=[[],[],[],[]];C=[]
+    sl_=[0,.1,.24,.42,.6,.8,1];cs=[(1,q) for q in sl_]+[(-1,q) for q in sl_[-2::-1]];G=[[],[],[],[],[]];C=[]
     for sd_,q in cs:
         a=np.radians(8+172*q)*sd_;ring_=lambda y,g_:np.array([np.sin(a)*(nw+g_)*SC,(1010-y)*SC,(CZ-446)*SC+np.cos(a)*((32 if np.cos(a)>0 else 29)+nz+g_-3)*SC])
         yt_=I(q,[0,.3,1],[311,303,295]);G[0].append(ring_(yt_+13,3.5));G[1].append(ring_(yt_,4.5));G[2].append(ring_(yt_+2.5,8))
-        y=I(q,sl_,[324,343,331,319,315,314,315]);w=bd_(y)[0];x=I(q,sl_,[5,25,44,.985*(w+3),.80*w,.42*w,0]);G[3].append(tpt(sd_*x,y,1 if q<.42 else -1,5.2))
-    m.tube('bshirt','collar',G,[P(0,y,446) for y in(320,303,305,322)],Rc['web'],lambda p:{'neck':.4,'chest':.6} if p[1]/SC>1010-312 else {'chest':1},'shirt',2,cap=(0,0))
+        y=I(q,sl_,[324,343,331,319,315,314,315]);w=bd_(y)[0];x=I(q,sl_,[5,25,44,.985*(w+3),.80*w,.42*w,0]);e1=tpt(sd_*x,y,1 if q<.42 else -1,6.4);f_=1 if q<.42 else -1
+        for j,t_ in((3,.55),(4,1.)):   # a middle row keeps the fold above the slope of the shoulder
+            v_=G[2][-1]*(1-t_)+e1*t_
+            if t_<1:z1=tpt(v_[0]/SC,max(309,1010-v_[1]/SC),f_,7.2)[2];v_=np.array([v_[0],v_[1]+1.2*SC,max(v_[2],z1) if f_>0 else min(v_[2],z1)])
+            G[j].append(v_)
+    c0_=len(m.V);m.tube('bshirt','collar',G,[P(0,y,446) for y in(320,303,305,313,322)],Rc['web'],lambda p:{'neck':.4,'chest':.6} if p[1]/SC>1010-312 else {'chest':1},'shirt',2,cap=(0,0));m.col=(c0_,len(m.V))
     # sandals: sole and crossed straps over the bare foot
     feet('sandals','sole',Rc['leather'],'shoes',2,0,[(490,0,6,1005,1012),(484,0,15,1004,1012.5),(464,1,20.5,1004,1012.5),(428,5,24.5,1004,1012.5),(406,8,28,1004,1012.5),(388,9,26,1003.5,1012.5),(372,8,18,1003.5,1012.5),(365,7,9,1005,1012)])
     rw=np.array(rows)[::-1]
@@ -688,7 +693,7 @@ from multiprocessing import Pool
 fdata=[None]*FN
 with Pool(2) as pool:
     # beard: strands along the growth, cut along a ragged edge
-    yy,xx=np.mgrid[0:120,0:256];bs=150+20*N_(120,256,(9,.8))+13*N_(120,256,(16,2.4));sheet[1792:1912,1792:2048]=np.clip(bs,60,235)[...,None];alpha[1792:1912,1792:2048]=np.where(yy-4-58+5*N_(120,256,(.1,2.4))>0,255,0)
+    yy,xx=np.mgrid[0:120,0:256];bs=150+20*N_(120,256,(9,.8))+13*N_(120,256,(16,2.4));sheet[4:124,0:256]=np.clip(bs,60,235)[...,None];alpha[4:124,0:256]=np.where(yy-4-58+5*N_(120,256,(.1,2.4))>0,255,0)
     for i,(tx,al),o in pool.imap_unordered(one,range(FN)):fdata[i]=o;x,y=i%8*256,FY+i//8*256;sheet[y:y+256,x:x+256]=tx;alpha[y:y+256,x:x+256]=al
 im=Image.fromarray(np.dstack([np.clip(sheet,0,255),alpha]).astype(np.uint8));im.save(OUT+'/../people_full.png');im.save(OUT+'/people.webp',quality=88,method=6,exact=True)
 r=lambda a,d:np.round(np.asarray(a,float),d).ravel().tolist()
@@ -714,6 +719,7 @@ for m in(Ms[1],Ms[5]):
         if g in TOP+OUT_:a=a*(1-.30*ss(44,64,x)*ss(338,352,y)*(1-ss(430,500,y)))
         if g in ARM:n=np.array(m.N)[ix];a=a*(1-.25*ss(0,-.8,n[:,1])*(1-ss(180,250,x)))
         if g in HR+HT:a=.35+.65*a
+        if g=='bshirt':a=np.maximum(a,.72*ss(372,350,y))
         if g in('arm','base'):a=np.maximum(a,.86*ss(270,290,x))
         if g in('feet','sandals'):a=np.maximum(a,.8)
         ao[ix]=np.minimum(ao[ix],a) if g not in HR+HT else a

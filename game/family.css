@@ -1,0 +1,40 @@
+/* Families: the farewell, the heir and the family book. Loads after rpg.css and uses its colours. */
+.rpg-layer.fam{align-items:center;background:#17111ad9}
+.rpg-win.fam{width:min(44rem,100%);height:auto;max-height:min(44rem,100%);background:#241a22fa}
+.fam .rpg-main{padding:.3rem 1.4rem 1rem!important;font-size:1.15rem;line-height:1.42}.fam .rpg-main>p{max-width:58ch}.fam .rpg-main p+p{margin-top:.7rem}
+.fam-foot{display:flex;flex-wrap:wrap;gap:.5rem;padding:.6rem 1.2rem 1.1rem;flex:none}.fam-foot button{text-align:center;padding:.35rem 1.1rem}
+.rpg-layer .fam-foot .go,.rpg-side .go{background:var(--rust);color:#1d0d08;font-weight:700}.rpg-layer .fam-foot .go:hover{background:#ee8059}.rpg-layer .fam-foot button:disabled{background:var(--well);color:var(--soft)}
+.fam-later .rpg-extra,.fam-later .rpg-x{display:none}.rpg-layer:has(.fam-later){background:#17111a}.fam-later .rpg-main{font-size:1.2rem}.fam-later .rpg-who h2{font-size:2.4rem}.fam-later .when{color:var(--lamp);font-weight:600}
+.fam-paper{background:#d3c6a5;color:#241a22;padding:1.1rem 1.3rem 1.2rem;margin:.2rem 0 .9rem;border-left:12px solid #b4553a}
+/* the table: a runner of cloth, plates along it, and whoever has sat down behind each one */
+.fam-table{background:linear-gradient(#0000 0 5.1rem,#8f4334 5.1rem 5.35rem,#b4553a 5.35rem calc(100% - .45rem),#7c3728 0);margin:0 0 1rem;padding:.2rem .4rem .8rem}
+.seats{display:flex;justify-content:center;gap:.35rem}.seat{flex:0 1 5rem;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:8.6rem;opacity:.35}.seat.on{opacity:1}
+.fam-face{display:block;width:4.6rem;height:5.35rem;object-fit:cover;background:#3a2934;border-radius:3px 3px 0 0}.seat .fam-face{width:min(4.4rem,100%);margin-bottom:.2rem;filter:brightness(.72)}.seat.now .fam-face{filter:none;box-shadow:0 0 0 3px var(--hi)}
+.plate{width:min(3.7rem,96%);aspect-ratio:1.55;border-radius:50%;background:radial-gradient(closest-side,#0000 0 60%,#efe5cd 62% 96%,#0000),#c9bb98;flex:none;margin-top:.45rem}
+.seat.on .plate{background:radial-gradient(closest-side,var(--a) 0 30%,var(--b) 58%,#efe5cd 61% 95%,#0000),#c9bb98}
+.fam-say{min-height:8.4rem}.fam-say .spot{font-weight:600}.fam-say p+p{margin-top:.4rem}.rpg-layer .fam-say h3{font-size:1.4rem}
+/* packing */
+.fam-things{display:grid;gap:.4rem;margin-top:.9rem}.fam-thing>button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:1rem;background:#3a2934}.fam-thing>button:hover{background:var(--btn2)}.fam-thing b{font-weight:600}.fam-thing em{font-style:normal;color:var(--lamp)}
+.rpg-layer .fam-thing.on>button{background:#1f5f57;color:var(--ink)}.fam-thing>button:disabled{color:var(--soft);background:var(--well)}
+.why{display:grid;gap:3px;padding:3px 0 .5rem 1.2rem}.why button{background:none;color:var(--soft);line-height:1.3;padding:.45rem .8rem;border-left:4px solid #5d4250;border-radius:0}.why button:hover{background:var(--btn)}.rpg-layer .why button[aria-pressed=true]{background:#33242e;color:var(--ink);border-left-color:var(--hi)}
+/* choosing the heir: the panel stands aside so that you can see them on the street */
+.heir #maker,.heir #hud{display:none!important}
+.rpg-layer.fam.see{background:none;justify-content:flex-end;align-items:stretch;padding:0}.see .rpg-win.fam{width:min(27rem,46vw);max-height:none;height:100%}.rpg-win.fam-heir .rpg-main{flex:1;padding-top:.1rem!important}
+.rpg-layer .fam-heir h3{color:var(--hi);margin:1.1rem 0 .45rem}.fam-pick{display:grid;gap:4px}.fam-pick button{display:block;padding:.55rem .8rem .6rem;line-height:1.28;background:#3a2934}.fam-pick button:hover{background:var(--btn2)}.rpg-layer .fam-pick button[aria-pressed=true]{background:#1f5f57;color:var(--ink)}
+.fam-pick b,.fam-pick span,.fam-pick small{display:block}.fam-pick b{font-weight:600}.fam-pick span{font-size:1.05rem;color:#e0d2c8}.fam-pick small{font-size:1rem;color:var(--lamp);white-space:pre-wrap;margin-top:.2rem}
+.fam-name{display:flex;gap:.4rem;margin:.8rem 0 .4rem}.fam-name input{flex:1;min-width:0;font-size:1.25rem;font-weight:600}.fam-name button{flex:none}.fam-sex .fam-pick{grid-template-columns:1fr 1fr}.fam-sex button{text-align:center}.fam-sex b{font-weight:500}.fam-sex+.dim{margin-top:.5rem;font-size:1rem}.fam-gets{color:var(--lamp);margin-top:1.1rem!important}
+/* the family book */
+.fam-leaf{display:flex;gap:1.1rem;background:#d3c6a5;color:#241a22;padding:1rem 1.2rem 1.1rem;margin-bottom:.7rem;border-left:12px solid #548d82;max-width:46rem;line-height:1.35}.fam-leaf:first-child{border-left-color:#b4553a}.fam-leaf>div{flex:1;min-width:0}
+.fam-leaf .fam-face{flex:none;width:6.2rem;height:7.2rem;border:5px solid #efe5cd;border-radius:0;transform:rotate(-1.5deg)}.rpg-layer .fam-leaf h3{font-size:1.5rem;font-weight:700}.fam-leaf h4{font-size:1.12rem;font-weight:700;margin-top:.55rem}.fam-leaf .sub{color:#5a4540}.fam-leaf p+p,.fam-leaf ul{margin-top:.35rem}.fam-leaf ul{margin-bottom:0;padding-left:1.1rem}.fam-leaf .also{color:#5a4540}
+.fam-book~.rpg-side>*{margin-bottom:.45rem}.fam-book~.rpg-side h3:not(:first-child){margin-top:1.3rem}.fam-book~.rpg-side button{width:100%}
+@media(max-width:760px){
+  .rpg-layer.fam{align-items:flex-end}.rpg-win.fam{height:auto;max-height:calc(100% - 1rem)}.fam .rpg-main{padding:.2rem .9rem .8rem!important}.fam-foot{padding:.5rem .7rem .8rem;gap:.4rem}.fam-foot button{flex:1 1 40%;padding:.35rem .5rem}.fam-foot .go{flex-basis:100%}
+  .fam-later{height:100%!important;max-height:100%!important}.fam-table{padding:.1rem .1rem .7rem;background:linear-gradient(#0000 0 4rem,#8f4334 4rem 4.25rem,#b4553a 4.25rem calc(100% - .45rem),#7c3728 0)}.seats{gap:.15rem}.seat{height:6.7rem}.seat .fam-face{height:4.2rem}.fam-paper{padding:.8rem .9rem .9rem}
+  .fam-heir .fam-foot .go{flex:3 1 0}.fam-heir .fam-foot button{flex:1.3 1 0}.rpg-layer.fam.see{align-items:flex-end}.see .rpg-win.fam{width:100%;height:60%}
+  .fam-leaf{padding:.8rem .8rem .9rem;gap:.8rem;border-left-width:8px}.fam-leaf .fam-face{width:4.4rem;height:5.1rem;border-width:3px}
+}
+.rpg-layer.fam:not([hidden])+.rpg-toasts{display:none}
+/* the hotbar belongs to the street, not to the creator (on a phone it covered the Begin button) */
+body:not(.play) .wc-bar{display:none}
+/* family.css ends here */
+.fam-leaf summary{font-weight:600;padding:.6rem 0 .3rem!important;min-height:0!important}

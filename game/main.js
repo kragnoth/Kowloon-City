@@ -1,17 +1,23 @@
 import * as T from 'three';
 import {generate,signTexture,SIGNS,C,H,N,BID,rng} from './city.js';
-import {People,OPT,UI_EXTRA,randomLook,randomName} from './people.js';
+import * as folk from './people.js';
+const {People,OPT,UI_EXTRA,randomLook,randomName,heirLook}=folk;
 import {createRPG,placeName,focusMove} from './rpg.js';
 import {planner,Trail,drawMap,AIM,floorName} from './nav.js';
-import story from './story.js';
+import {Control,DEFAULTS} from './control.js';
+import {parts as greebles} from './greebles.js';
+import * as tales from './story.js';
+import {library,recover,createFamily} from './family.js';
+const story=library({...(tales.stories||{tap:tales.default}),...(tales.free?{free:tales.free}:{})});
 import {createBag} from './bag.js';
 import {createInteract} from './interact.js';
 const $=i=>document.getElementById(i),{sin,cos,PI,abs,min,max,hypot,atan2,exp,floor,round,sign}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-const store={get(k){try{return JSON.parse(localStorage.getItem('walled.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('walled.'+k,JSON.stringify(v))}catch{}}};
+const store={raw(k){try{return localStorage.getItem('walled.'+k)}catch{return null}},get(k){try{return JSON.parse(localStorage.getItem('walled.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('walled.'+k,JSON.stringify(v))}catch{}}};
 const touch=matchMedia('(pointer:coarse)').matches;document.body.classList.toggle('touch',touch);
+recover(store);
 /* ---------- settings: read these anywhere, change them with setOpt ---------- */
 const mine=store.get('set')||{};
-export const settings={sensitivity:1,invertY:false,alwaysRun:false,mouseLook:'drag',shoulder:'auto',fov:58,reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,text:innerWidth>760?'medium':'small',pointer:'full',spin:false,...mine};
+export const settings={...DEFAULTS,reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,text:innerWidth>760?'medium':'small',pointer:'full',spin:false,...mine};
 export function setOpt(k,v){settings[k]=mine[k]=v;store.set('set',mine);applySettings()}
 function applySettings(){document.documentElement.dataset.text=settings.text;document.body.classList.toggle('still',!!settings.reducedMotion);if(mode)size();if(rpg)refresh()}
 /* ---------- renderer and static materials ---------- */
@@ -53,7 +59,8 @@ function caster(p){const u={uL:{value:new T.Vector3(0,4,0)},uY:{value:0},uA:{val
 /* ---------- state ---------- */
 let city,mats,people,hero,rpg,npcs=[],props=[],homeNpc=new Map(),focus=null,placeId=null,backgr=store.get('bg')||story.backgrounds[0].id,mode,play=false,tab='body',look=store.get('look')||randomLook(),room=-1;
 if(look.outerC==null||look.legs==null)look=randomLook();look.sex=Math.round(look.sex);look.build=Math.round(look.build);
-const K={},Cm={yaw:0,pitch:.10,dist:2.7,cur:2.7,drag:0};
+// Mk: the creator's camera. Cm: whichever is in use, so that callers need not care
+const K={},Mk={yaw:0,pitch:.1,cur:2.7},Cm={get yaw(){return play?ctl.yaw:Mk.yaw},set yaw(v){if(play)ctl.yaw=v;else Mk.yaw=v},get pitch(){return play?ctl.pitch:Mk.pitch},set pitch(v){if(play)ctl.pitch=v;else Mk.pitch=v},get dist(){return ctl.zoom},set dist(v){ctl.zoom=v},get cur(){return play?ctl.len:Mk.cur},set cur(v){if(play)ctl.len=v;else Mk.cur=v},get drag(){return 0},set drag(v){if(v>5)ctl.idle=0}};
 const JOB={street:['Water carrier','Rubbish collector','Rent collector','Schoolteacher','Electrician','Postal worker','Seamstress','Porter','Fortune teller','Night watchman','Student','Cook','Locksmith','Nurse'],tea:['Tea house keeper'],clinic:['Dentist','Herbalist'],shop:['Shopkeeper'],workshop:['Metalworker','Tailor']};
 const SAY=['Mind the drip.','Third floor lost its lights again.','The noodles are good today.','You are new on this stair.','Roof is quieter than down here.','Watch your head on the pipes.','Rent is due, friend.','The kettle is always on.'];
 // people share most vertex buffers: let go of those first, or everyone else loses them too
@@ -76,7 +83,7 @@ function neighbours(){for(const[id,n]of homeNpc)if(!city.built.has(city.rooms[id
   for(const key of city.built.keys()){const h=city.houses[key>>4],f=key&15;if(!h.rooms||!f)continue;for(const k in h.rooms){const r=city.rooms[h.rooms[k]];if(r.level!=f||r.place||homeNpc.has(r.id)||r.empty)continue;const R=rng(r.seed);if(!R.c(.5)){r.empty=true;continue}const q=r.F.at(...(r.kind=='flat'?[1.2,0,-(r.D-1.5)]:[1.7,0,-r.D+.72]));populate.add(q[0],q[2],atan2(r.nx,r.nz),R.p(r.kind=='flat'?JOB.street:JOB.workshop),{y:q[1],room:r.id,look:randomLook(R)});homeNpc.set(r.id,npcs[npcs.length-1])}}}
 function build(seed){props=[];if(city){scene.remove(city.group);city.group.traverse(o=>o.geometry?.dispose())}city=generate(seed,mats);scene.add(city.group);populate();
   hero.p.S.x=city.spawn[0];hero.p.S.z=city.spawn[1];hero.p.S.yaw=0;hero.p.S.y=hero.p.S.gy=0;room=-1;hero.p.lit=false;Cm.cur=2.5;window.dispatchEvent(new Event('citybuilt'));
-  placeId=null;nav=planner(city);nav.setNames(id=>placeName(id)||city.places[id].name);const k=store.get('seen');seen=new Set(k?.seed==seed&&Array.isArray(k.l)?k.l:['home','square','cart','lobbyA']);pin=null;route=null;refresh()}
+  placeId=null;cut=true;nav=planner(city);nav.setNames(id=>placeName(id)||city.places[id].name);const k=store.get('seen');seen=new Set(k?.seed==seed&&Array.isArray(k.l)?k.l:['home','square','cart','lobbyA']);pin=null;route=null;refresh()}
 /* ---------- character creator ---------- */
 const SK={talk:'Talk',wits:'Wits',nimble:'Nimble',craft:'Craft'};let started=false;
 const FACE=['Face 1','Face 2','Face 3','Face 4','Face 5','Face 6','Face 7','Face 8'];
@@ -104,67 +111,82 @@ const label=()=>{$('go').textContent=started?'Back to the city':tab=='past'?'Beg
 function showIntro(){const d=$('intro'),t=$('introtext');t.replaceChildren();const h=document.createElement('h1');h.textContent=story.title;t.append(h);for(const p of story.intro){const e=document.createElement('p');e.textContent=p;t.append(e)}d.style.display='grid';$('introgo').focus()}
 $('introgo').onclick=()=>{$('intro').style.display='none';$('c').focus({preventScroll:true})};
 const edit=()=>{rpg.close();play=false;document.body.classList.remove('play');Cm.yaw=hero.p.S.yaw+.35;Cm.pitch=.04;label();rows();size()};
-function newLife(){rpg.reset();store.set('pos',null);started=false;pin=null;const s=city.spawn;Object.assign(hero.p.S,{x:s[0],z:s[1],y:0,gy:0});tab='body';edit()}
+function newLife(){store.set('pos',null);started=false;tab='body';look=randomLook();changed();build(city.seed);edit()}
+/* ---------- family: another life, another city, another face ---------- */
+let family=null,shown=false;
+function preview(l){const on=!!l;if(on!=shown){shown=on;play=!on;document.body.classList.toggle('heir',on);document.body.classList.toggle('play',!on);if(on){const S=hero.p.S,free=y=>city.clear(o.set(S.x,S.y+.93,S.z),dir.set(sin(y),.04,cos(y)),4);let b=S.yaw+.35,n=free(b);for(let i=1;i<12&&n<3.6;i++){const y=S.yaw+.35+i*PI/6,c=free(y);if(c>n+.2){n=c;b=y}}Cm.yaw=b;Cm.pitch=.04;S.yaw=b-.35;S.spd=0}else{Cm.yaw=hero.p.S.yaw+PI;cut=true}size()}hero.p.set(l?{...l}:look)}
+// one face on one canvas, drawn off screen with the game's own renderer
+let ptT=null,ptCam=null;function portrait(who,cv){let l=who;if(typeof who=='string'){const n=npcs.find(n=>n.id==who);if(!n)return false;l=n.p.look}if(!l||l.skin==null)return false;const W=cv.width,Hh=cv.height,p=people.make({...l}),sc=new T.Scene(),hh=p.look.height;
+  if(!ptT||ptT.width!=W)ptT=new T.WebGLRenderTarget(W,Hh);ptCam??=new T.PerspectiveCamera(24,W/Hh,.05,20);const head=1.56*hh;ptCam.position.set(.34,head+.03,1.42);ptCam.lookAt(0,head-.055,0);p.update(.01);p.u.uAmb.value.set(.44,.38,.40);p.u.uLp.value[0].set(1.1,2.3,1.5);p.u.uLc.value[0].set(1.0,.82,.58);p.u.uLp.value[1].set(-1.6,1.7,.6);p.u.uLc.value[1].set(.18,.36,.40);sc.add(p.root);
+  const sn=G.uSnap.value.clone(),q=G.uQ.value,cl=ren.getClearColor(new T.Color()),ca=ren.getClearAlpha();G.uSnap.value.set(0,0);G.uQ.value=0;ren.setClearColor(new T.Color(.29,.20,.21),1);ren.setRenderTarget(ptT);ren.clear();ren.render(sc,ptCam);const px=new Uint8Array(W*Hh*4);ren.readRenderTargetPixels(ptT,0,0,W,Hh,px);ren.setRenderTarget(null);ren.setClearColor(cl,ca);G.uSnap.value.copy(sn);G.uQ.value=q;scrap(p);
+  const x=cv.getContext('2d'),im=x.createImageData(W,Hh);for(let y=0;y<Hh;y++)im.data.set(px.subarray((Hh-1-y)*W*4,(Hh-y)*W*4),y*W*4);x.putImageData(im,0,0);return true}
+function handed(p){look={...p.look};backgr=p.bg;started=true;pin=null;hero.p.set(look);for(const k in p.settings||{})if(k in settings)setOpt(k,p.settings[k]);if(p.mode)setMode(p.mode);build(p.seed);const o=p.pos;if(o){for(let i=0;i<4;i++)city.stream({x:o.x,y:o.y,z:o.z});if(city.floorY(o.x,o.z,o.y)!==null)Object.assign(hero.p.S,{x:o.x,z:o.z,y:o.y,gy:o.y,yaw:o.yaw})}
+  play=true;shown=false;document.body.classList.remove('heir');document.body.classList.add('play');label();Cm.yaw=hero.p.S.yaw+PI;Cm.pitch=.1;Cm.dist=2.7;size()}
 function newCity(){rpg.close();const s=1+floor(Math.random()*99999);store.set('seed',s);store.set('pos',null);$('msg').textContent='Stacking the flats…';$('msg').style.display='';setTimeout(()=>{build(s);Cm.yaw=PI;$('msg').style.display='none';$('c').focus()},40)}
 $('go').onclick=enter;
 /* ---------- INPUT: keys, mouse, touch and gamepad meet in one object, filled once a frame ---------- */
 export const input={x:0,y:0,run:false,lookX:0,lookY:0,act:false,alt:false,cycle:0};
 // name, id, default keys, gamepad, touch
 const ACTIONS=[['Walk forward','up',['KeyW','ArrowUp'],'Left stick','Drag on the left'],['Walk back','down',['KeyS','ArrowDown'],'',''],['Walk left','left',['KeyA','ArrowLeft'],'',''],['Walk right','right',['KeyD','ArrowRight'],'',''],
-  ['Run','run',['ShiftLeft','ShiftRight'],'X','Push the stick to its edge'],['Look around','look',null,'Right stick','Drag on the right'],['Talk or use','act',['KeyE','KeyF'],'A','Orange button'],['Next quest','cycle',['KeyQ'],'LB, RB','Tap the quest'],
-  ['Quests','journal',['KeyJ'],'',''],['Map','map',['KeyM'],'Y','Tap the small map'],['Bag','bag',['KeyB','KeyI'],'',''],['Menu','menu',['Escape','Tab'],'Start','Menu button'],['Back','back',null,'B','Close button']];
-const CANON={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',run:'ShiftLeft'},keys=Object.fromEntries(ACTIONS.filter(a=>a[2]).map(a=>[a[1],a[2].slice()]));keys.alt=['KeyR'];
+  ['Run','run',['ShiftLeft','ShiftRight'],'X','Push the stick to its edge'],['Look around','look',null,'Right stick','Drag on the right'],['Talk or use','act',['KeyE','KeyF'],'A','Orange button, or tap it'],['All you can do','alt',['KeyR'],'B','Hold a finger on it'],['Next quest','cycle',['KeyQ'],'LB, RB','Tap the quest'],
+  ['Quests','journal',['KeyJ'],'',''],['Map','map',['KeyM'],'Y','Tap the small map'],['Bag','bag',['KeyB','KeyI'],'','Bag button'],['Menu','menu',['Escape','Tab'],'Start','Menu button'],['Back','back',null,'B','Close button']];
+const CANON={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',run:'ShiftLeft'},keys=Object.fromEntries(ACTIONS.filter(a=>a[2]).map(a=>[a[1],a[2].slice()]));
 {const k=store.get('keys');if(k&&typeof k=='object')for(const a in keys)if(Array.isArray(k[a])&&k[a].every(x=>typeof x=='string'))keys[a]=k[a]}
 const actionOf=e=>{for(const a in keys)if(keys[a].includes(e.code))return a;return null};
 const keyName=c=>c?({ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',ShiftLeft:'Shift',ShiftRight:'Right Shift',Escape:'Esc',Space:'Space',ControlLeft:'Ctrl',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`'}[c]||c.replace(/^(Key|Digit)/,'')):'None';
-const pend={x:0,y:0,act:0,alt:0,cycle:0},st={x:0,y:0,id:null},pt={},cv=$('c'),typing=e=>/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='range';
+const pend={act:0,alt:0,cycle:0},st={x:0,y:0,id:null},pt={},cv=$('c'),typing=e=>/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='range';
 let dev=touch?'touch':'keys';const setDev=d=>{dev=d};
 export const busy=()=>!play||rpg.isOpen()||bag?.isOpen()||ix?.isOpen()||$('intro').style.display=='grid';
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||typing(e)||busy())return;setDev('keys');const a=actionOf(e),onBtn=e.target.tagName=='BUTTON';
   if(e.code=='Enter'&&!onBtn&&focus&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();use();return}
   if(!a||onBtn&&e.code=='Tab')return;e.preventDefault();if(CANON[a]){K[CANON[a]]=1;return}if(e.repeat)return;e.stopImmediatePropagation();
-  if(a=='act')use();else if(a=='alt')pend.alt=1;else if(a=='cycle')nextQuest(1);else if(a=='bag')bag.open();else if(a=='menu')rpg.openTab();else rpg.openTab(a)});
+  if(a=='act')use();else if(a=='alt')ring();else if(a=='cycle')nextQuest(1);else if(a=='bag')bag.open();else if(a=='menu')rpg.openTab();else rpg.openTab(a)});
 addEventListener('keyup',e=>{const a=actionOf(e);if(CANON[a])K[CANON[a]]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0});
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);cv.focus({preventScroll:true});setDev(e.pointerType=='touch'?'touch':'keys');if(play&&e.pointerType=='touch'&&e.clientX<innerWidth*.5&&st.id==null){st.id=e.pointerId;st.ox=clamp(e.clientX,64,innerWidth-64);st.oy=min(e.clientY,innerHeight-64);$('stick').classList.add('on');$('stick').style.left=st.ox+'px';$('stick').style.top=st.oy+'px'}else pt[e.pointerId]=[e.clientX,e.clientY]});
+// main.js owns the keys, the pad and the thumb stick; control.js owns the mouse, the looking finger, the wheel and picking
+const ctl=new Control({canvas:cv,cam,settings,onAct:h=>onAct(h),onMenu:(h,x,y)=>onMenu(h,x,y)});
+cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});setDev(e.pointerType=='touch'?'touch':'keys');if(!play){pt[e.pointerId]=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);return}if(e.pointerType=='touch'&&e.clientX<innerWidth*.42&&st.id==null){cv.setPointerCapture(e.pointerId);st.id=e.pointerId;st.ox=clamp(e.clientX,64,innerWidth-64);st.oy=min(e.clientY,innerHeight-64);$('stick').classList.add('on');$('stick').style.left=st.ox+'px';$('stick').style.top=st.oy+'px'}});
 cv.addEventListener('pointermove',e=>{if(e.pointerId==st.id){const x=(e.clientX-st.ox)/52,y=(e.clientY-st.oy)/52,l=max(1,hypot(x,y));st.x=x/l;st.y=y/l;$('stick').firstChild.style.transform=`translate(${st.x*42}px,${st.y*42}px)`;$('stick').classList.toggle('run',hypot(st.x,st.y)>.94)}
-  else if(pt[e.pointerId]){const q=pt[e.pointerId],k=e.pointerType=='touch'?.0075:.0062;pend.x+=(e.clientX-q[0])*k;pend.y+=(e.clientY-q[1])*k*.8;q[0]=e.clientX;q[1]=e.clientY}});
+  else if(!play&&pt[e.pointerId]){const q=pt[e.pointerId];Mk.yaw-=(e.clientX-q[0])*.0065;Mk.pitch=clamp(Mk.pitch+(e.clientY-q[1])*.004,-.3,.6);q[0]=e.clientX;q[1]=e.clientY}});
 const up=e=>{if(e.pointerId==st.id){st.id=null;st.x=st.y=0;const s=$('stick');s.classList.remove('on','run');s.style.left=s.style.top='';s.firstChild.style.transform=''}delete pt[e.pointerId]};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('contextmenu',e=>e.preventDefault());
-// captured mouse: a click on the city takes the pointer, Esc gives it back
-cv.addEventListener('click',()=>{if(settings.mouseLook=='capture'&&dev!='touch'&&!busy()&&!document.pointerLockElement)cv.requestPointerLock?.()?.catch?.(()=>{})});
-addEventListener('mousemove',e=>{if(document.pointerLockElement==cv&&!busy()){delete pt[1];pend.x+=e.movementX*.0026;pend.y+=e.movementY*.0022}});
+// Esc lets go of a captured mouse before the page hears of it, so letting go is what opens the menu
+let held=false,again=false;document.addEventListener('pointerlockchange',()=>{const l=ctl.locked;if(held&&!l&&!again&&play&&!busy()&&document.hasFocus())rpg.openTab();held=l});
+// whoever opens a window gets the mouse; when the last one shuts, the city takes it back
+const asking=()=>!!document.querySelector('.ix-say.ask:not([hidden])');function letGo(){if(held||ctl.locked){again=true;ctl.release()}}
+function holdMouse(){if(ctl.locked&&asking())letGo();else if(again&&!held&&!busy()&&!asking()){again=false;ctl.capture()}}
 // gamepad: in the city it walks, in a window it moves the focus
 const PB=[];let padHold=0,padDir='';
 function pad(dt){const p=[...(navigator.getGamepads?.()||[])].find(p=>p&&p.connected&&p.buttons.length>9);if(!p)return null;const was=PB.slice(),b=p.buttons.map(b=>b.pressed||b.value>.5);b.forEach((v,i)=>PB[i]=v);const hit=i=>b[i]&&!was[i],dz=v=>abs(v||0)<.18?0:v,[lx,ly,rx,ry]=[0,1,2,3].map(i=>dz(p.axes[i]));if(b.some(Boolean)||lx||ly||rx||ry)setDev('pad');
-  if(busy()){const w=rpg.el(),root=w||($('intro').style.display=='grid'?$('intro'):$('maker')),d=b[12]||ly<-.5?'up':b[13]||ly>.5?'down':b[14]||lx<-.5?'left':b[15]||lx>.5?'right':'';
+  const way=b[12]||ly<-.5?'up':b[13]||ly>.5?'down':b[14]||lx<-.5?'left':b[15]||lx>.5?'right':'';
+  if(bag.isOpen()){if(way!=padDir){padDir=way;padHold=.32;if(way)bag.nav(way)}else if(way&&(padHold-=dt)<0){padHold=.1;bag.nav(way)}if(hit(0))bag.nav('a');else if(hit(1)||hit(9))bag.nav('b');else if(hit(2))bag.nav('x');else if(hit(3))bag.nav('y');else if((hit(4)||hit(5))&&!document.querySelector('.wc-win.trade')){bag.close();rpg.openTab(hit(4)?'map':'you')}return null}
+  if(ix.isOpen()){const key=k=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));if(way!=padDir){padDir=way;if(way)key('Arrow'+way[0].toUpperCase()+way.slice(1))}if(hit(0)||hit(7))key('Enter');else if(hit(1))key('Escape');return null}
+  if(busy()){const w=rpg.el(),root=w||($('intro').style.display=='grid'?$('intro'):$('maker')),d=way;
     if(d!=padDir){padDir=d;padHold=.38;if(d)focusMove(root,d)}else if(d&&(padHold-=dt)<0){padHold=.11;focusMove(root,d)}
     if(w?.pan&&(rx||ry))w.pan(rx*dt*9,ry*dt*9);else if(ry)[...root.querySelectorAll('.rpg-scroll,#rows')].find(e=>e.scrollHeight>e.clientHeight+4)?.scrollBy(0,ry*dt*900);if(w?.zoom&&(b[6]||b[7]))w.zoom(b[7]?1+dt*1.6:1-dt*1.6);
     if(hit(0)){const a=document.activeElement;if(root.contains(a)&&a!=root&&a.click)a.click();else focusMove(root,'down')}else if(w&&(hit(1)||hit(9)))rpg.close();else if(w?.classList.contains('menu')&&(hit(4)||hit(5)))rpg.stepTab(hit(5)?1:-1);else if(root==$('maker')&&(hit(4)||hit(5))){tab=TABS[(TABS.indexOf(tab)+(hit(5)?1:3))%4];rows()}else if(!w&&hit(9))(root==$('intro')?$('introgo'):$('go')).click();return null}
-  if(hit(0))use();else if(hit(3))rpg.openTab('map');else if(hit(9))rpg.openTab();if(hit(7))pend.alt=1;if(hit(4)||hit(5))nextQuest(hit(5)?1:-1);return{lx,ly,rx,ry,run:b[2]}}
-function gather(dt){const p=pad(dt),s=settings.sensitivity,sx=p?p.rx*abs(p.rx)*3.1*dt:0,sy=p?p.ry*abs(p.ry)*2.1*dt:0,iv=settings.invertY?-1:1;input.x=clamp((K.KeyD||0)-(K.KeyA||0)+st.x+(p?.lx||0),-1,1);input.y=clamp((K.KeyS||0)-(K.KeyW||0)+st.y+(p?.ly||0),-1,1);
-  input.run=!!(K.ShiftLeft||p?.run||hypot(st.x,st.y)>.94)!=!!settings.alwaysRun;input.lookX=(pend.x+sx)*s;input.lookY=(pend.y+sy)*s*iv;input.act=!!pend.act;input.alt=!!pend.alt;input.cycle=pend.cycle;pend.x=pend.y=pend.act=pend.alt=pend.cycle=0;return input}
+  const ask=document.querySelector('.ix-say.ask .pick');if(ask&&(hit(14)||hit(15)))focusMove(ask,hit(14)?'left':'right');else if(ask&&hit(0)){(ask.contains(document.activeElement)?document.activeElement:ask.querySelector('button:not(:disabled)')).click();return null}else if(hit(14)||hit(15))bag.select((bag.selected()+(hit(15)?1:-1)+9)%9);
+  if(hit(0))use();else if(hit(3))rpg.openTab('map');else if(hit(9))rpg.openTab();else if(hit(1)||hit(7))ring();if(hit(4)||hit(5))nextQuest(hit(5)?1:-1);return{lx,ly,rx,ry,run:b[2]}}
+// lookX and lookY are stick positions, -1 to 1; the mouse and the looking finger go straight to the rig
+function gather(dt){const p=pad(dt);input.x=clamp((K.KeyD||0)-(K.KeyA||0)+st.x+(p?.lx||0),-1,1);input.y=clamp((K.KeyS||0)-(K.KeyW||0)+st.y+(p?.ly||0),-1,1);input.run=!!(K.ShiftLeft||p?.run||hypot(st.x,st.y)>.94);input.lookX=p?.rx||0;input.lookY=p?.ry||0;input.act=!!pend.act;input.alt=!!pend.alt;input.cycle=pend.cycle;pend.act=pend.alt=pend.cycle=0;return input}
 /* ---------- display modes ---------- */
 function setMode(m){mode=m;store.set('mode',m);
   for(const t of TEX){t.magFilter=T.LinearFilter;t.minFilter=t.hero?T.LinearFilter:m=='ps3'?T.LinearMipmapLinearFilter:T.LinearMipmapNearestFilter;t.anisotropy=m=='ps3'?8:1;t.needsUpdate=true}
   G.uQ.value={n64:31,ps2:63,ps3:0}[m];GW.uWet.value={n64:0,ps2:.8,ps3:1}[m];size()}
-function size(){const w=innerWidth,h=innerHeight,a=w/h,rh=mode=='n64'?240:mode=='ps2'?448:min(1080,h*min(2,devicePixelRatio));ren.setSize(max(2,Math.round(rh*a)),Math.round(rh),false);cam.aspect=a;cam.fov=settings.fov+(a<.8?12:0);const W=Math.round(rh*a),HH=Math.round(rh);
+function size(){const w=innerWidth,h=innerHeight,a=w/h,rh=mode=='n64'?240:mode=='ps2'?448:min(1080,h*min(2,devicePixelRatio));ren.setSize(max(2,Math.round(rh*a)),Math.round(rh),false);cam.aspect=a;cam.fov=play?settings.fov:a<.8?70:58;const W=Math.round(rh*a),HH=Math.round(rh);
   if(play)cam.clearViewOffset();else if(w>760)cam.setViewOffset(W,HH,W*min(400,w*.46)/w/2,0,W,HH);else cam.setViewOffset(W,HH,0,HH*.29,W,HH);cam.updateProjectionMatrix();G.uSnap.value.set(mode=='n64'?W:0,mode=='n64'?HH:0)}
 addEventListener('resize',size);
 /* ---------- loop ---------- */
-const o=new T.Vector3(),dir=new T.Vector3(),ct=new T.Vector3(),cp=new T.Vector3();let near8=0,strm=0,tk=0;
-export function use(){const f=focus;if(!f||busy())return;pend.act=1;if(f.p){const s=hero.p.S,a=atan2(s.x-f.p.S.x,s.z-f.p.S.z);let d=wrap(Cm.yaw-a);const side=d<0?-1:1;Cm.yaw=a+side*.55;Cm.pitch=.1;Cm.drag=3}for(const k in K)K[k]=0;if(f.id&&f.p)rpg.talk(f.id);else if(f.p)rpg.talkResident({name:f.p.look.name,job:f.job,say:f.say});else rpg.examine(f.id);talking=f.p?f:null;if(f.p)hintDone('talk')}
-let talking=null,bag,ix;$('prompt').onclick=()=>use();
+const o=new T.Vector3(),dir=new T.Vector3(),ct=new T.Vector3(),cp=new T.Vector3();let near8=0,strm=0,pick8=0;
+export function use(f=focus){if(!f||busy())return;pend.act=1;auto=null;for(const k in K)K[k]=0;if(f.id&&f.p)rpg.talk(f.id);else if(f.p)rpg.talkResident({name:f.p.look.name,job:f.job,say:f.say});else rpg.examine(f.id);talking=f.p?f:null;if(f.p)hintDone('talk')}
+let talking=null,bag,ix,cut=true;$('prompt').onclick=()=>use();
 function turn(p,t,dt,k=9){const d=wrap(t-p.S.yaw),r=clamp(d*k,-5.5,5.5)*dt;p.S.yaw=wrap(p.S.yaw+(abs(r)>abs(d)?d:r));p.S.turn+=(clamp(d*2,-1,1)-p.S.turn)*(1-exp(-dt*7))}
 function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
+  autoStep(dt);holdMouse();
   /* MOVE */
-  let ix=input.x,iz=input.y,m=min(1,hypot(ix,iz));if(m<.12||busy())m=0;
-  const want=m*(input.run?3.9:1.45);s.spd+=(want-s.spd)*(1-exp(-dt*(want>s.spd?6:9)));if(s.spd<.02&&!m)s.spd=0;
-  if(m)turn(h,atan2(ix,iz)+Cm.yaw,dt);else s.turn*=exp(-dt*6);
-  const px=s.x,pz=s.z;s.x+=sin(s.yaw)*s.spd*dt;s.z+=cos(s.yaw)*s.spd*dt;for(const n of npcs){if(abs((n.p.S.y||0)-s.gy)>1.2||n.id&&!rpg.npcActive(n.id)){n.sq=0;continue}const dx=s.x-n.p.S.x,dz=s.z-n.p.S.z,d=hypot(dx,dz),r=.45*(1-.95*ss(.35,.9,n.sq||0));n.sq=d<.5&&m?(n.sq||0)+dt:max(0,(n.sq||0)-dt*2);if(d<r&&d>1e-4){s.x=n.p.S.x+dx/d*r;s.z=n.p.S.z+dz/d*r}}{const q={x:s.x,z:s.z,y:s.gy};city.collide(q,.22);const fy=city.floorY(q.x,q.z,s.gy);if(fy===null){s.x=px;s.z=pz}else{s.x=q.x;s.z=q.z;s.gy=fy}}
-  const oy=s.y||0;s.y=oy+clamp(s.gy-oy,-3.2*dt-abs(s.gy-oy)*dt*10,3.2*dt+abs(s.gy-oy)*dt*10);const vy=(s.y-oy)/max(dt,1e-4);s.climb=(s.climb||0)+(clamp(vy/.8,-1,1)*(s.spd>.2?1:0)-(s.climb||0))*(1-exp(-dt*8));
+  ctl.enabled=play&&!busy();const mv=play?ctl.move(dt,s,input,city,busy()):(s.spd=0,s.turn*=exp(-dt*6),{vy:0,moving:false,running:false}),vy=mv.vy;
+  // people are solid, but give way if you keep walking into them
+  if(play)for(const n of npcs){const q=n.p.S,dx=s.x-q.x,dz=s.z-q.z,d=hypot(dx,dz);if(d>.6||abs((q.y||0)-s.gy)>1.2||n.id&&!rpg.npcActive(n.id)){n.sq=max(0,(n.sq||0)-dt*2);continue}const r=.45*(1-.95*ss(.35,.9,n.sq||0));n.sq=d<.5&&mv.moving?(n.sq||0)+dt:max(0,(n.sq||0)-dt*2);if(d<r&&d>1e-4){const e={x:q.x+dx/d*r,z:q.z+dz/d*r,y:s.gy};city.collide(e,.22);const f=city.floorY(e.x,e.z,s.gy);if(f!==null&&city.space(e.x,f+.5,e.z)!=-2){s.x=e.x;s.z=e.z;s.gy=f}}}
   /* END MOVE */
   if((strm-=dt)<0){strm=.12;if(city.stream({x:s.x,y:s.gy,z:s.z})!=null||homeNpc.size)neighbours()}
-  const mvd=hypot(s.x-px,s.z-pz)/max(dt,1e-4);if(mvd<s.spd*.6)s.spd+=(mvd-s.spd)*(1-exp(-dt*8));
   const rg=city.space(s.x,s.gy+.1,s.z);if(rg>-2)room=rg;h.update(dt);h.light(city,room);h.cast.upd(dt,abs(vy)<.3&&mode!='n64');hero.sh.position.set(s.x,s.y+(abs(vy)>.3?.12:.02),s.z);
   // residents wander from cell to cell
   let best=null,bd=1.9;const lvl=v=>abs((v||0)-s.gy)<1.2;for(const n of npcs){const q=n.p.S,dx=s.x-q.x,dz=s.z-q.z,d=hypot(dx,dz),on=!n.id||rpg.npcActive(n.id),vis=on&&d<(n.room<0?32:9)&&(n.room<0||abs((q.y||0)-s.gy)<3.2);n.p.root.visible=n.sh.visible=vis;let w=0;
@@ -174,15 +196,11 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
     const a=wrap(atan2(dx,dz)-q.yaw),lk=d<3&&abs(a)<1.7?clamp(a,-1,1):0;q.look+=(lk-q.look)*(1-exp(-dt*4));if(d<1.7&&lvl(q.y)&&abs(a)>.5&&!q.spd)turn(n.p,atan2(dx,dz),dt,3);else if(d>3&&n.home!=null&&abs(wrap(n.home-q.yaw))>.05)turn(n.p,n.home,dt,2);
     if(vis){n.p.update(dt);n.p.light(city,n.room);n.p.cast.upd(dt,d<9&&mode!='n64');n.sh.position.set(q.x,(q.y||0)+.02,q.z);const fc=cos(wrap(atan2(-dx,-dz)-s.yaw)),sc=d-fc*.5-(n.id?.25:0);if(d<2.1&&lvl(q.y)&&n.room==room&&play&&sc<bd){bd=sc;best=n}}else q.t+=dt}
   for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on;if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<bd){bd=sc;best=p}}
-  focus=busy()?null:best;if(!rpg.isOpen())talking=null;if(talking)turn(h,atan2(talking.p.S.x-s.x,talking.p.S.z-s.z),dt,6);
+  {const h=ctl.hit;if(h?.target&&h.reach<2.3&&(ctl.locked||ctl.firstPerson)&&(h.n||h.p))best=h.n||h.p}focus=busy()?null:best;if(!rpg.isOpen()&&!bag.isOpen())talking=null;if(talking)turn(h,atan2(talking.p.S.x-s.x,talking.p.S.z-s.z),dt,6);
   /* CAMERA */
-  if(input.lookX||input.lookY){Cm.yaw-=input.lookX;Cm.pitch=clamp(Cm.pitch+input.lookY,-.75,1.1);Cm.drag=1.5}
-  const hh=look.height,face=!play&&tab=='head';
-  if(play){if(m&&(Cm.drag-=dt)<0&&!Object.keys(pt).length)Cm.yaw+=wrap(s.yaw+PI-Cm.yaw)*(1-exp(-dt*1.5))*max(0,ss(-.9,.4,cos(s.yaw+PI-Cm.yaw)));ct.set(s.x,s.y+1.42*hh,s.z)}else ct.set(s.x,s.y+(face?1.5:.93)*hh,s.z);
-  tk+=((rpg.isOpen()?1:0)-tk)*(1-exp(-dt*7));ct.y-=tk*(innerWidth>760?.42:.62);
-  const D=play?Cm.dist*(room>=0?.72:1):face?(innerWidth>760?1.15:1.0):innerWidth>760?2.55:3.9;dir.set(sin(Cm.yaw)*cos(Cm.pitch),sin(Cm.pitch),cos(Cm.yaw)*cos(Cm.pitch));if(play&&!rpg.isOpen()&&/left|right/.test(settings.shoulder)){const sd=settings.shoulder=='right'?1:-1,rx=cos(Cm.yaw)*sd,rz=-sin(Cm.yaw)*sd;if(city.clear(ct,cp.set(rx,0,rz),.5)>.45){ct.x+=rx*.3;ct.z+=rz*.3}}o.copy(ct);
-  const cl=play?max(.25,city.clear(o,dir,D)):D;Cm.cur=cl<Cm.cur?cl:Cm.cur+(cl-Cm.cur)*(1-exp(-dt*4));if(!play)Cm.cur+=(D-Cm.cur)*(1-exp(-dt*9));
-  cam.position.copy(ct).addScaledVector(dir,Cm.cur);cam.lookAt(ct);h.root.visible=Cm.cur>.55;sky.position.copy(cam.position);
+  if(play){const tp=talking&&(rpg.isOpen()||bag.isOpen())?talking.p:null,rr=ctl.rig(dt,s,{height:look.height,indoor:room>=0,moving:mv.moving,running:mv.running,partner:tp?{x:tp.S.x,y:tp.S.y||0,z:tp.S.z,h:tp.look.height}:null,first:cut},city);cut=false;h.root.visible=!rr.hideHero;if((pick8-=dt)<0){pick8=.07;ctl.world={hero:s,city,targets};ctl.aim();dot()}}
+  else{const hh=look.height,face=tab=='head'&&!shown,wide=innerWidth>760,D=face?(wide?1.15:1):wide?2.55:3.9;Mk.cur+=(D-Mk.cur)*(1-exp(-dt*9));ct.set(s.x,s.y+(face?1.5:.93)*hh,s.z);dir.set(sin(Mk.yaw)*cos(Mk.pitch),sin(Mk.pitch),cos(Mk.yaw)*cos(Mk.pitch));if(shown)Mk.cur=min(Mk.cur,max(.9,city.clear(ct,dir,D)));cam.position.copy(ct).addScaledVector(dir,Mk.cur);cam.lookAt(ct);h.root.visible=true;cut=true;$('dot').hidden=true}
+  sky.position.copy(cam.position);
   /* END CAMERA */
   document.body.classList.toggle('busy',busy());
   const cov=city.cover[floor(cam.position.z/C)*N+floor(cam.position.x/C)];rain.visible=room<0&&!(cov&&s.gy<3)&&mode!='n64';
@@ -190,6 +208,40 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
     if(play)hud()}
   guideTick(dt)}
 
+/* ---------- WORLD: what the pointer and the verbs may do ---------- */
+// walk by itself to a spot: {x,y,z,r}. Any steering of your own calls it off.
+let auto=null;
+function autoTo(t,done){let r=null;try{r=nav.route(here(),[t])}catch(e){console.error(e)}if(!r)return false;auto={r,t,done,s:0,still:0,re:0,run:r.len>9};return true}
+function autoStep(dt){if(!auto)return;const s=hero.p.S,a=auto;if(busy()||hypot(input.x,input.y)>.2){auto=null;return}const g=nav.progress(a.r,{x:s.x,y:s.gy,z:s.z},a.s);a.s=g.s;const near=hypot(a.t.x-s.x,a.t.z-s.z)<(a.t.r||.35)&&abs((a.t.y||0)-s.gy)<1.3;
+  if(near||a.r.len-a.s<.22){auto=null;if(a.t.look!==false)s.yaw=atan2(a.t.x-s.x,a.t.z-s.z);if(a.done)a.done();return}
+  if(g.d>1.8){const re=a.re+1;auto=null;if(re<5&&autoTo(a.t,a.done))auto.re=re;return}
+  nav.posAt(a.r,min(a.r.len,a.s+(a.still>.6?.3:.6)),pt3);const w=atan2(pt3.x-s.x,pt3.z-s.z)-ctl.yaw;input.x=sin(w);input.y=cos(w);input.run=(a.run&&a.r.len-a.s>2.5)!=!!settings.alwaysRun;a.still=s.spd<.12?a.still+dt:0;if(a.still>2.6)auto=null}
+// a door leads through: in from the street or the corridor, out from inside
+function throughDoor(h){let p=null;if(h.room!=null){const r=city.rooms[h.room],q=r.F.at(1.45,0,room==h.room?1:-1.15);p={x:q[0],y:r.level*H,z:q[2]}}else if(h.house!=null){const q=city.houses[h.house].SF.at(1.4,0,room>=BID&&(room-BID)>>4==h.house?C+1:C-1.2);p={x:q[0],y:0,z:q[2]}}return p&&autoTo({...p,free:true,look:false})}
+// stairs: up a floor, or down when you point below your feet
+function climb(h){const s=hero.p.S,lv=lvl(s.gy),e=h.at||[s.x,s.gy,s.z],b=city.stairOf.get(floor(e[2]/C)*N+floor(e[0]/C));if(!b)return false;const up=e[1]>s.gy-.3||lv==0,f=clamp(up?lv+1:lv-1,0,b.h),q=b.SF.at(up?2.1:.7,0,f==b.h?.8:1.1);return autoTo({x:q[0],y:f*H,z:q[2],free:true,look:false})}
+function walkTo(h,done){if(h.kind=='sky')return false;if(!done&&h.kind=='door')return throughDoor(h);if(!done&&h.kind=='stairs')return climb(h);
+  const s=hero.p.S,thing=h.kind=='object'?props.find(p=>p.id==h.id):null,q=h.n?h.n.p.S:thing||(h.at?{x:h.at[0],y:h.at[1],z:h.at[2]}:null);if(!q)return false;let y;if(h.n)y=q.y||0;else if(thing)y=city.places[thing.q.place].level*H;else{const f=city.floorY(q.x,q.z,q.y);y=f!=null?f:max(0,floor((q.y+.15)/H))*H}
+  const t={x:q.x,y,z:q.z,r:h.n||thing?1.45:done?2:.35,free:!h.n&&!thing&&/^(floor|roof)$/.test(h.kind)};if(hypot(t.x-s.x,t.z-s.z)<t.r&&abs(y-s.gy)<1.3){done?.();return true}return autoTo(t,done)}
+function act(verb,h){if(verb!='use')return null;if(h.kind=='door')return throughDoor(h)?true:null;if(h.kind=='stairs')return climb(h)?true:null;return null}
+// something in the story may be marked as portable: objects[id].take = item id, or g => item id
+function takeable(h){if(h.kind!='object')return null;let t=story.objects[h.id]?.take;if(typeof t=='function')try{t=t(rpg.g)}catch{t=null}return typeof t=='string'&&!rpg.g.flag('took_'+h.id)?{id:t,done:()=>rpg.g.setFlag('took_'+h.id)}:null}
+// does anybody else see you? Near enough, turned this way, and nothing in between
+const eyeA=new T.Vector3(),eyeD=new T.Vector3();
+function witness(h){const s=hero.p.S;for(const n of npcs){if(n==h.n||n.id&&!rpg.npcActive(n.id)||!n.p.root.visible)continue;const q=n.p.S,d=hypot(s.x-q.x,s.z-q.z);if(d>7||abs((q.y||0)-s.gy)>1.5||abs(wrap(atan2(s.x-q.x,s.z-q.z)-q.yaw))>1.15)continue;eyeA.set(q.x,(q.y||0)+1.5,q.z);eyeD.set(s.x-q.x,s.gy-(q.y||0),s.z-q.z).normalize();if(city.clear(eyeA,eyeD,d)>=d-.25)return n}return null}
+// the bucket sits on the head bone, so it nods when they do
+let tin=null,tinM=null;function wear(n,what){const p=n?.p;if(!p)return;if(p.hat3){p.hat3.removeFromParent();p.hat3=null}if(what!='bucket')return;
+  if(!tin){tin=greebles.looseBucket(0).parts.map(q=>{const b=new T.BufferGeometry(),k=q.p.length/3,c=new Float32Array(k*4);for(let i=0;i<k;i++){const y=.34+.22*max(0,-q.n[i*3+1])+.12*abs(q.n[i*3]);for(let j=0;j<3;j++)c[i*4+j]=(q.t?.[j]??1)*y}b.setAttribute('position',new T.Float32BufferAttribute(q.p,3));b.setAttribute('uv',new T.Float32BufferAttribute(q.u,2));b.setAttribute('col',new T.BufferAttribute(c,4));b.setIndex([...q.ix]);return[b,q.mt]});
+    tinM=new Map(tin.map(([,mt])=>[mt,new T.ShaderMaterial({vertexShader:VS.replace('vW=position;vec4 mv=viewMatrix*vec4(position,1.)','vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vec4 mv=viewMatrix*wp'),fragmentShader:FS(false,true),side:T.DoubleSide,uniforms:{...G,map:{value:mats[mt].uniforms.map.value}}})]))}
+  const o=new T.Group();for(const[b,mt]of tin){const m=new T.Mesh(b,tinM.get(mt));m.frustumCulled=false;o.add(m)}o.scale.setScalar(1.06);o.rotation.set(PI+.09,0,.05);o.position.set(0,.285,.015);p.B.head.add(o);p.hat3=o}
+// pointer targets for control.js: people and the things of the story
+function targets(){const s=hero.p.S,l=[];for(const n of npcs)if(n.p.root.visible&&hypot(n.p.S.x-s.x,n.p.S.z-s.z)<18)l.push({x:n.p.S.x,y:n.p.S.y||0,z:n.p.S.z,h:1.68*n.p.look.height,r:.3,hit:{kind:'npc',n,name:n.p.look.name}});
+  for(const p of props)if(p.m.g.visible&&hypot(p.x-s.x,p.z-s.z)<18&&abs(p.y-s.gy)<4)l.push({x:p.x,y:p.y,z:p.z,h:p.h,r:/watertank|bed|coop/.test(p.q.look)?.75:.36,hit:{kind:'object',id:p.id,q:p.q,p,name:p.q.name}});return l}
+// a click: the obvious thing. While the mouse is captured the ground is not a button, or every stray click would send you off.
+function onAct(h){if(!play||busy())return;if(!h)return use();const v=ix.defaultVerb(h);if(v=='talk'&&h.kind=='npc'&&(h.reach??9)<3.2)return use(h.n);if(ctl.locked&&focus&&!h.target)return use();if(ctl.locked&&/^(floor|roof)$/.test(h.kind))return;ix.run(v,h)}
+function onMenu(h,x,y){if(!play||busy())return;letGo();ix.open(h||ctl.pick(x,y),x,y)}
+// the ring from keys or a pad: about whoever you face, or whatever the dot is on
+function ring(){const f=focus,h=ctl.hit?.target?ctl.hit:f?f.p?{kind:'npc',n:f,name:f.p.look.name,reach:1.4,at:[f.p.S.x,(f.p.S.y||0)+1.4,f.p.S.z]}:{kind:'object',id:f.id,q:f.q,p:f,reach:1.2,at:[f.x,f.y,f.z]}:ctl.pick(innerWidth/2,innerHeight/2);if(h)onMenu(h,innerWidth/2,innerHeight/2)}
 const placeOf=()=>{const s=hero.p.S,r=city.rooms[room];if(r?.place)return r.place;let b=null,bd=3.4;for(const p of Object.values(city.places)){if(p.room||abs(p.level*H-s.gy)>1)continue;if(p.id.startsWith('lobby')){if(room==p.space)return p.id;continue}if(room>=0)continue;const d=hypot(p.c[0]-s.x,p.c[2]-s.z);if(d<bd+(p.id=='square'?2:0)&&!(p.id=='square'&&b)){bd=d;b=p.id}}return b};
 /* ---------- GUIDE: what the followed quest is about, the way there, and how it is shown ---------- */
 let nav=null,trail=null,route=null,along=0,off=0,need=true,pin=null,aims=[],sig='',chosen=null,seen=new Set(),quests_=[],marked=[],backT=0,insideDone=false;
@@ -208,7 +260,7 @@ function nextQuest(d=1){const a=quests_.filter(q=>!q.done);hintDone('swap');inpu
 function plan(){need=false;off=0;along=0;route=null;insideDone=false;if(!aims.length)return;let i=chosen?aims.findIndex(a=>a.key==chosen):aims.length>1?aims.findIndex(a=>a.main):0;try{route=nav.route(here(),aims,i<0?null:i)}catch(e){console.error(e)}if(route){chosen=route.target.key;const sp=city.space(route.target.x,route.target.y+.1,route.target.z);route.space=sp}}
 const v3=new T.Vector3(),pt3={};
 function project(x,y,z){v3.set(x,y,z).project(cam);return{x:(v3.x*.5+.5)*innerWidth,y:(-v3.y*.5+.5)*innerHeight,front:v3.z<1}}
-function guideTick(dt){const mode_=settings.pointer,s=hero.p.S;showPrompt();hs0.l=(hs0.l||0)+abs(input.lookX)+abs(input.lookY);if(!play||!nav){trail.update(nav,null);$('mark').hidden=$('edge').hidden=true;return}
+function guideTick(dt){const mode_=settings.pointer,s=hero.p.S;showPrompt();if(ctl.idle<.1)hs0.l=(hs0.l||0)+min(.2,abs(wrap(ctl.yaw-(hs0.y??ctl.yaw))));hs0.y=ctl.yaw;if(!play||!nav){trail.update(nav,null);$('mark').hidden=$('edge').hidden=true;return}
   if(!busy()&&(need||mode_!='off'&&route&&off>.4))plan();
   if(route){const g=nav.progress(route,{x:s.x,y:s.gy,z:s.z},along);along=g.s;off=g.d>1.7?off+dt:0;if(route.space>=0&&room===route.space&&!insideDone&&route.pts[0].k!='i'){plan();insideDone=true}}
   const show=!busy()&&route,t=route?.target,left=route?route.len-along:0;trail.update(nav,show&&/full|trail/.test(mode_)&&left>.8?route:null,along,dt,settings.reducedMotion);
@@ -239,6 +291,8 @@ function mini(lv){const c=$('map'),w=c.clientWidth;if(!w)return;const u=min(2,de
 function discover(lv){let n=seen.size;const s=hero.p.S;if(placeId)seen.add(placeId);for(const p of Object.values(city.places))if(p.level==lv&&hypot(p.at[0]-s.x,p.at[2]-s.z)<6.5)seen.add(p.id);if(!lv)for(const r of city.rooms)if(!r.level&&r.sign>=0&&!r.place&&hypot(r.door[0]-s.x,r.door[1]-s.z)<6.5)seen.add('r'+r.id);for(const q of quests_)if(q.place)seen.add(q.place);if(seen.size!=n)store.set('seen',{seed:city.seed,l:[...seen]})}
 const known=()=>[...seen].map(k=>{if(city.places[k])return aimPlace(k);const r=city.rooms[+k.slice(1)];if(!r)return null;const p=r.F.at(1.45,0,.5);return{key:k,label:SIGNS.h[r.sign][1],x:p[0],y:0,z:p[2],free:true,minor:true}}).filter(Boolean);
 
+// the aiming dot, for a captured mouse, first person or a pad; it names what it is on
+function dot(){const d=$('dot'),h=ctl.hit,on=play&&!busy()&&(ctl.locked||ctl.firstPerson||dev=='pad');d.hidden=!on;cv.style.cursor=!on&&h?.target&&h.reach<6?'pointer':'';if(!on)return;const nm=h&&(h.target&&h.reach<7||/^(door|sign|stairs|water tank|stall)$/.test(h.kind)&&h.reach<4);d.classList.toggle('on',!!nm);tip(d.lastChild,nm&&!(focus&&(focus==h.n||focus==h.p))?ix.label(h):'')}
 /* ---------- the one prompt: anyone may set it, null gives it back to whatever stands in front of you ---------- */
 let prompt_=null;export function setPrompt(p){prompt_=p}
 function showPrompt(){const b=$('prompt'),f=focus,p=prompt_||(f?f.p?{text:`Talk to ${f.p.look.name}`,sub:f.job}:{text:f.q.verb||'Look',sub:f.q.name}:null);if(!p||busy()){b.hidden=true;return}b.hidden=false;tip(b.children[0],p.key||(dev=='pad'?'A':dev=='touch'?'':keyName(keys.act[0])));tip(b.children[1].children[0],p.text);tip(b.children[1].children[1],p.sub||'')}
@@ -246,7 +300,7 @@ function showPrompt(){const b=$('prompt'),f=focus,p=prompt_||(f?f.p?{text:`Talk 
 const did=store.get('hints')||{},hs0={};function hintDone(k){if(!did[k]){did[k]=1;store.set('hints',did)}}
 function hints(dt){const s=hero.p.S,e=$('hint'),key=a=>keyName(keys[a][0]);hs0.p??=[s.x,s.z];hs0.w=(hs0.w||0)+hypot(s.x-hs0.p[0],s.z-hs0.p[1]);hs0.p=[s.x,s.z];
   if(hs0.w>1.6)hintDone('move');if(hs0.l>.5)hintDone('look');if(did.move&&did.look&&route){hs0.f=max(hs0.f||0,along);if(hs0.f0==null)hs0.f0=along;if(along-hs0.f0>7||route.len-along<2.5)hintDone('trail');if(along<hs0.f0)hs0.f0=along}
-  const T_={move:[`${key('up')} ${key('left')} ${key('down')} ${key('right')} to walk. Hold ${key('run')} to run.`,'Drag on the left half to walk. Push further to run.','Left stick to walk. Hold X to run.'],look:[settings.mouseLook=='capture'?'Click the city, then move the mouse to look around.':'Drag with the mouse to look around.','Drag on the right half to look around.','Right stick to look around.'],trail:Array(3).fill('Follow the glowing arrows on the ground. They lead to your quest.'),talk:[`Stand close to someone and press ${key('act')}.`,'Stand close to someone and tap the orange button.','Stand close to someone and press A.'],swap:[`${key('cycle')} changes the quest you follow.`,'Tap the quest box to follow another quest.','LB and RB change the quest you follow.']},on={move:1,look:did.move,trail:did.look&&route&&/full|trail/.test(settings.pointer),talk:did.look&&!!focus?.p,swap:did.talk&&quests_.filter(q=>!q.done).length>1};
+  const T_={move:[`${key('up')} ${key('left')} ${key('down')} ${key('right')} to walk. Hold ${key('run')} to run.`,'Drag on the left half to walk. Push further to run.','Left stick to walk. Hold X to run.'],look:[settings.mouseLook=='capture'?'Click the city, then move the mouse to look around. Esc lets it go.':'Drag with the mouse to look around.','Drag on the right half to look around.','Right stick to look around.'],trail:Array(3).fill('Follow the glowing arrows on the ground. They lead to your quest.'),talk:[`Stand close to someone and press ${key('act')}.`,'Stand close to someone and tap the orange button.','Stand close to someone and press A.'],swap:[`${key('cycle')} changes the quest you follow.`,'Tap the quest box to follow another quest.','LB and RB change the quest you follow.']},on={move:1,look:did.move,trail:did.look&&route&&/full|trail/.test(settings.pointer),talk:did.look&&!!focus?.p,swap:did.talk&&quests_.filter(q=>!q.done).length>1};
   const k=['move','look','talk','trail','swap'].find(k=>!did[k]&&on[k]),t=k?T_[k][dev=='touch'?1:dev=='pad'?2:0]:'';if(k=='swap'&&(hs0.s=(hs0.s||0)+dt)>14)hintDone('swap');e.hidden=!t;tip(e,t)}
 
 /* ---------- quest picker ---------- */
@@ -264,7 +318,7 @@ function picker(){hintDone('swap');rpg.panel('pick','Where to?','',w=>{const h=r
 $('track').onclick=()=>{if(!busy())picker()};$('menu').onclick=()=>{if(!busy())rpg.openTab()};$('mini').onclick=()=>{if(!busy())rpg.openTab('map')};
 
 /* ---------- menu tabs: map, character extras, settings, help ---------- */
-function menuTabs(){rpg.addTab({id:'map',label:'Map',render:mapTab},'bag');rpg.addTab({id:'set',label:'Settings',render:setTab});rpg.addTab({id:'help',label:'Controls',render:helpTab});
+function menuTabs(){rpg.addTab({id:'map',label:'Map',render:mapTab},'bag');rpg.addTab({id:'bag',label:'Bag',go:()=>bag.open()});rpg.setTrade(o=>bag.trade(o));rpg.addTab({id:'set',label:'Settings',render:setTab});rpg.addTab({id:'help',label:'Controls',render:helpTab});
   rpg.onTab(id=>{if(id=='you')$('youmount').append(rpg.h('p',{cls:'row'},rpg.h('button',{type:'button',text:'Change how you look',on:edit})))});
   rpg.setBeside(id=>{const q=quests_.find(q=>q.id==id);return q?.aims?.length?q.aims.map(a=>a.npc||a.obj?`${a.label}, ${city.places[a.place].name}`:a.label).join('. ')+'.':''})}
 function mapTab(body,w){const h=rpg.h,s=hero.p.S,cvs=h('canvas',{tabindex:0,cls:'free','aria-label':'Map of the city. Arrow keys move it, plus and minus zoom, Enter drops a pin in the middle.'}),mv={x:s.x,z:s.z,k:innerWidth>760?44:34,f:lvl(s.gy)};let R=null,sel=null;
@@ -290,10 +344,10 @@ function setTab(body){const h=rpg.h,pane=h('div',{cls:'rpg-main rpg-scroll opts'
   const range=(l,k,a,b,s,f)=>{const i=h('input',{type:'range',min:a,max:b,step:s,'aria-label':l}),o=h('output',{text:f(settings[k])});i.value=settings[k];i.oninput=()=>{setOpt(k,+i.value);o.textContent=f(+i.value)};return row(l,h('div',{cls:'rng'},i,o))};
   const sure=(t,why,verb,go)=>()=>rpg.panel('sure',t,'',w=>w.append(h('div',{cls:'rpg-main'},h('p',{text:why}),h('p',{cls:'row'},h('button',{type:'button',cls:'first',text:'Keep things as they are',on:()=>rpg.openTab('set')}),h('button',{type:'button',cls:'bad',text:verb,on:go})))));
   pane.append(...[h('h3',{text:'Finding the way'}),pick('Pointer','pointer',[['full','Full'],['trail','Trail only'],['compass','Compass only'],['off','Off']]),yes('Small map turns with you','spin'),
-    h('h3',{text:'Walking and looking'}),yes('Always run','alwaysRun','The run key then walks.'),range('Look speed','sensitivity',.3,2.5,.1,v=>v.toFixed(1)+'×'),yes('Invert up and down','invertY'),touch?null:pick('Mouse','mouseLook',[['drag','Drag to look'],['capture','Move to look']]),pick('Camera','shoulder',[['auto','Automatic'],['left','Left shoulder'],['centre','Behind'],['right','Right shoulder']]),range('Field of view','fov',55,80,1,v=>v+'°'),
+    h('h3',{text:'Walking and looking'}),yes('Always run','alwaysRun','The run key then walks.'),range('Look speed','sensitivity',.3,2.5,.1,v=>v.toFixed(1)+'×'),yes('Invert up and down','invertY'),touch?null:pick('Mouse','mouseLook',[['drag','Drag to look'],['capture','Move to look']]),yes('Camera comes round behind you','recentre'),pick('Camera','shoulder',[['auto','Automatic'],['left','Left shoulder'],['centre','Behind'],['right','Right shoulder']]),range('Field of view','fov',50,80,1,v=>v+'°'),
     h('h3',{text:'Picture and text'}),pick('Text','text',[['small','Small'],['medium','Medium'],['large','Large']]),pick('Picture','',MODES,'',setMode),yes('Less motion','reducedMotion'),
     h('h3',{text:'Sound'}),row('Volume',h('span',{cls:'dim',text:'There is no sound in the game yet.'})),
-    h('h3',{text:'Start again'}),row('New city',h('button',{type:'button',text:'Build a new city…',on:sure('Build a new city?','Every street, shop and stair is laid out anew, and you start again in the square. Your quests, your bag and your friendships stay with you.','Build a new city',newCity)}),'Your quests and bag stay.'),row('New life',h('button',{type:'button',text:'Begin a new life…',on:sure('Begin a new life?',`${look.name} will be forgotten: quests, bag, money, skills and friendships are erased. This cannot be undone.`,'Erase and begin again',newLife)}),'Erases your quests and bag.')].filter(Boolean))}
+    h('h3',{text:'Start again'}),row('New city',h('button',{type:'button',text:'Build a new city…',on:sure('Build a new city?','Every street, shop and stair is laid out anew, and you start again in the square. Your quests, your bag and your friendships stay with you.','Build a new city',newCity)}),'Your quests and bag stay.'),row('New family',h('button',{type:'button',text:'Begin a new family…',on:()=>family.newFamily()}),'Erases this family. You can save a copy first.')].filter(Boolean))}
 function helpTab(body,w){const h=rpg.h,pane=h('div',{cls:'rpg-main rpg-scroll',tabindex:0,'aria-label':'Controls'}),note=h('p',{cls:'dim',role:'status',text:'Select a key to change it.'});body.append(pane);const saveKeys=()=>store.set('keys',keys);
   const paint=()=>{pane.replaceChildren(note,h('table',{cls:'keys'},h('thead',{},h('tr',{},...['','Keyboard and mouse','Gamepad','Touch'].map(t=>h('th',{text:t})))),h('tbody',{},...ACTIONS.map(([n,a,d,g,t])=>h('tr',{},h('th',{scope:'row',text:n}),h('td',{},d?h('button',{type:'button','data-a':a,'aria-label':`${n}: ${keys[a].map(keyName).join(' or ')}. Change`,text:keys[a].map(keyName).join(' or ')||'None',on:()=>ask(a,n)}):a=='look'?'Mouse':'Esc'),h('td',{text:g}),h('td',{text:t}))))),h('p',{cls:'row'},h('button',{type:'button',text:'Put all keys back',on:()=>{for(const x of ACTIONS)if(x[2])keys[x[1]]=x[2].slice();saveKeys();paint();note.textContent='The keys are back as they were.'}})))};
   const ask=(a,n)=>{note.textContent=`Press the new key for “${n}”. Esc cancels.`;w.querySelector(`[data-a="${a}"]`).textContent='Press a key';w.grab=e=>{if(e.repeat)return;w.grab=null;if(e.code!='Escape'){for(const b in keys)if(b!=a)keys[b]=keys[b].filter(c=>c!=e.code);keys[a]=a=='menu'?['Escape',e.code]:[e.code];saveKeys()}const lost=ACTIONS.filter(x=>x[2]&&!keys[x[1]].length).map(x=>x[0]);paint();note.textContent=e.code=='Escape'?'Nothing changed.':`${n} is now ${keyName(e.code)}.`+(lost.length?` ${lost.join(' and ')} has no key now.`:'');w.querySelector(`[data-a="${a}"]`).focus()}};paint()}
@@ -302,7 +356,9 @@ let last=0;function loop(t){const dt=min(.05,(t-last)/1000||0);last=t;step(dt);r
 try{
   const[data,wall,cityT,trims,ground,ppl,sign,extra,greeb]=await Promise.all([fetch('people.json').then(r=>{if(!r.ok)throw Error('people');return r.json()}),load('wall.webp',1,1),load('city.webp'),load('trims.webp',1),load('ground.webp',1,1),load('people.webp'),signTexture(),load('extra.webp'),load('greebles.webp')]);
   ppl.hero=true;ppl.generateMipmaps=false;TEX.push(sign);mats=[mat(wall),mat(cityT,{cut:1}),mat(trims,{cut:1}),mat(ground,{wet:1}),mat(sign),mat(extra,{cut:1}),mat(greeb,{cut:1})];people=new People(data,ppl,G);
-  hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);trail=new Trail(scene);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name,hotkey:e=>{const a=actionOf(e);return a=='menu'?null:a}});bag=createBag({root:$('ui'),rpg,story,save:store});bag.mount($('ui'));ix=createInteract({root:$('ui'),rpg,story,bag});rpg.onClose(()=>setTimeout(()=>{if(play)cv.focus({preventScroll:true})},0));rpg.onOpen(()=>{for(const k in K)K[k]=0;if(document.pointerLockElement)document.exitPointerLock()});rpg.onChange(()=>refresh());menuTabs();if(rpg.hasGame()&&rpg.load()!==false)started=true;
-  build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';applySettings();
-  if(location.hash=='#test')window.W={bag,ix,rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
+  hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);trail=new Trail(scene);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name,hotkey:e=>{const a=actionOf(e);return a=='menu'?null:a}});bag=createBag({root:$('ui'),rpg,story,save:store});bag.mount($('ui'));ix=createInteract({root:$('ui'),rpg,story,bag,walkTo,act,takeable,wear,seen:witness});
+  const hush=()=>{for(const k in K)K[k]=0;auto=null;letGo()};bag.onChange(()=>{if(bag.isOpen())hush()});rpg.onOpen(hush);
+  rpg.onClose(()=>setTimeout(()=>{if(play)cv.focus({preventScroll:true})},0));rpg.onChange(()=>refresh());menuTabs();family=createFamily({rpg,story,store,look:()=>look,seed:()=>city.seed,people:{heirLook,randomLook},ready:()=>!busy()&&!bag.isOpen(),preview,portrait,onHandover:handed,onNew:newLife});if(rpg.hasGame()&&rpg.load()!==false)started=true;
+  build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';applySettings();family.start();
+  if(location.hash=='#test')window.W={family,store,portrait,look:()=>look,ctl,bag,ix,targets,walkTo,wear,witness,auto:()=>auto,ring,onAct,cut:()=>{cut=true},rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
 }catch(e){console.error(e);$('msg').style.display='';$('msg').textContent='The city could not start. Check that WebGL is turned on in this browser, then reload.'}

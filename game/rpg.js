@@ -1,5 +1,5 @@
 // Quest, dialogue, trade, journal and bag systems. Story text only ever enters the DOM as textContent.
-const V=1,KEY='rpg',SK={talk:'Talk',wits:'Wits',nimble:'Nimble',craft:'Craft'},MAXSK=10,GIFT=5;
+const V=2,KEY='rpg',SK={talk:'Talk',wits:'Wits',nimble:'Nimble',craft:'Craft'},MAXSK=10,GIFT=5;
 const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;
 const obj=o=>o&&typeof o=='object'&&!Array.isArray(o)?o:{};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),num=(x,d,a=0,b=1e9)=>typeof x=='number'&&isFinite(x)?clamp(x,a,b):d;
@@ -32,31 +32,51 @@ export function focusMove(root,dir){const f=[...root.querySelectorAll('button,su
   const r=a.getBoundingClientRect(),v=/up|down/.test(dir),sg=/up|left/.test(dir)?-1:1;let b=null,bs=1e9;for(const e of f){if(e==a)continue;const q=e.getBoundingClientRect(),along=v?(sg>0?q.top-r.bottom:r.top-q.bottom):(sg>0?q.left-r.right:r.left-q.right);if(along<-6)continue;
     const off=v?Math.max(0,q.left-r.right,r.left-q.right):Math.max(0,q.top-r.bottom,r.top-q.bottom),mid=v?Math.abs((q.left+q.right-r.left-r.right)/2):Math.abs((q.top+q.bottom-r.top-r.bottom)/2),sc=Math.max(0,along)+off*3+mid*.15;if(sc<bs){bs=sc;b=e}}
   return b?go(b):null}
+// ---- families: everything a life leaves behind is plain JSON, and anything not named here is dropped on load
+const txt=(x,n=400)=>typeof x=='string'?x.slice(0,n):'',day0=x=>Math.floor(num(x,1,1)),bad=k=>k=='__proto__'||k=='constructor'||k=='prototype',GATE=6,FULL=12;
+const flat=(o,n=40)=>{const r={};for(const[k,v]of Object.entries(obj(o)).slice(0,n))if(!bad(k)&&(typeof v=='boolean'||typeof v=='number'&&isFinite(v)||typeof v=='string'))r[k]=typeof v=='string'?v.slice(0,200):v;return r};
+export const cleanLook=o=>{const r=flat(o,60);for(const k in r)if(k!='name'&&typeof r[k]=='string')delete r[k];if(r.name!=null)r.name=txt(String(r.name),28);return r};
+const list=(x,n,f)=>(Array.isArray(x)?x:[]).slice(-n).map(f).filter(Boolean);
+const REL=['child','sibling','ward'],STEPS=['asked','notice','table','keep','key','heir'];
+const cleanTrait=t=>own(SK,t?.skill)?{skill:t.skill,plus:!!t.plus,from:txt(t.from,28)}:null;
+const cleanKeep=k=>k&&typeof k=='object'&&txt(k.name)?{id:txt(k.id,40),item:txt(k.item,40)||null,name:txt(k.name,80),from:txt(k.from,12),by:txt(k.by,28),line:txt(k.line)}:null;
+const cleanLife=l=>l&&typeof l=='object'?{id:txt(l.id,12),name:txt(l.name,28)||'Someone',look:l.look?cleanLook(l.look):null,relation:REL.includes(l.relation)?l.relation:null,bg:txt(l.bg,40),work:txt(l.work,60),story:txt(l.story,40),end:num(l.end,0),ending:txt(l.ending,80),text:txt(l.text),days:day0(l.days),
+  skills:Object.fromEntries(Object.keys(SK).map(k=>[k,Math.floor(num(own(obj(l.skills),k),3,1,MAXSK))])),trait:cleanTrait(l.trait),remembered:list(l.remembered,3,x=>txt(x)||null),open:list(l.open,8,x=>txt(x,80)||null),news:list(l.news,30,x=>txt(x)||null),facts:flat(l.facts),cause:'handover'}:null;
+const cleanDraft=d=>d&&typeof d=='object'?{relation:REL.includes(d.relation)?d.relation:'child',sex:d.sex?1:0,name:txt(d.name,28),look:cleanLook(d.look),bg:txt(d.bg,40),trait:own(SK,d.trait)?d.trait:null,own:!!d.own}:null;
+const cleanFarewell=w=>w&&typeof w=='object'&&(STEPS.includes(w.stage)||w.stage=='')?{stage:w.stage,day:day0(w.day),ask:num(w.ask,0),no:!!w.no,dish:num(w.dish,0,0,40),page:num(w.page,0,0,9),picks:list(w.picks,3,p=>p&&txt(p.id,40)?{id:txt(p.id,40),line:num(p.line,0,0,2)}:null),heir:cleanDraft(w.heir)}:null;
 const paras=t=>String(t??'').split(/\n+/).filter(s=>s.trim()).map(s=>h('p',{text:s.trim()}));
 
 export function createRPG({story,root,save,playerName,random=Math.random,hotkey}){
   const fns={change:new Set,open:new Set,close:new Set,tab:new Set},emit=(k,...a)=>{for(const f of[...fns[k]])try{f(...a)}catch(e){console.error(e)}};
   const sub=k=>f=>{fns[k].add(f);return()=>fns[k].delete(f)};
   const safe=(f,d,...a)=>{if(typeof f!='function')return f===undefined?d:f;try{return f(g,...a)}catch(e){console.error('story:',e);return d}};
-  const pass=x=>!x?.if||!!safe(x.if,false);
+  // a family trait opens every choice that asks for a skill of 6 or less, but it does not change the odds of a check
+  let gating=false;const knack=k=>{const t=S.heir?.trait,l=own(S.skills,k)?.l||0;return t&&!t.plus&&t.skill===k?Math.max(l,GATE):l};
+  const pass=x=>{if(!x?.if)return true;const was=gating;if(x.needs)gating=true;try{return!!safe(x.if,false)}finally{gating=was}};
   const Q=id=>own(story.quests,id),I=id=>own(story.items,id),N=id=>own(story.npcs,id),O=id=>own(story.objects,id);
 
+  // several stories can share one game: story.all lists them, story.use(id) turns `story` into another (see library() in family.js)
+  const all=story.all||{[story.id||'tap']:story},first=story.first||Object.keys(all)[0],book=id=>own(all,id)||story,useStory=id=>story.use?.(own(all,id)?id:first);
   // ---- state
-  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},asked:{},track:null});
+  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},asked:{},track:null,gen:1,story:first,lifeId:'l1',family:[],heir:null,keepsakes:[],world:{fates:{},priceUp:0,water:''},farewell:null,hair0:null});
   let S=fresh(),place=null,depth=0,dirty=false;
   function clean(r){
     if(!r||typeof r!='object'||Array.isArray(r)||!r.started)return null;
-    const s=fresh();s.started=true;s.bg=typeof r.bg=='string'?r.bg:'';s.money=Math.floor(num(r.money,0));s.day=Math.floor(num(r.day,1,1));
+    const s=fresh();s.started=true;s.story=own(all,r.story)?r.story:first;const B=book(s.story);s.bg=typeof r.bg=='string'?r.bg:'';s.money=Math.floor(num(r.money,0));s.day=Math.floor(num(r.day,1,1));
     for(const k in SK){const q=own(obj(r.skills),k);s.skills[k]=typeof q=='number'?{l:Math.floor(num(q,3,1,MAXSK)),p:0}:{l:Math.floor(num(q?.l,3,1,MAXSK)),p:num(q?.p,0,0,.999)}}
     for(const[k,n]of Object.entries(obj(r.items)))if(I(k)&&num(n,0)>=1)s.items[k]=Math.floor(num(n,0));
-    for(const[k,q]of Object.entries(obj(r.quests))){const st=num(q?.s,0);if(!Q(k)||!st)continue;
+    for(const[k,q]of Object.entries(obj(r.quests))){const st=num(q?.s,0);if(!own(B.quests,k)||!st)continue;
       const hs=(Array.isArray(q.h)?q.h:[]).filter(e=>Array.isArray(e)&&num(e[0],0)&&num(e[1],0)).map(e=>[e[0],e[1]]);s.quests[k]={s:st,h:hs.length?hs:[[st,s.day]]}}
     for(const[k,v]of Object.entries(obj(r.flags)))if(k!='__proto__')s.flags[k]=v;
     for(const f of['like','res'])for(const[k,v]of Object.entries(obj(r[f])))if(k!='__proto__'&&typeof v=='number')s[f][k]=num(v,50,0,100);
     for(const[k,v]of Object.entries(obj(r.charm)))if(k!='__proto__'&&Array.isArray(v))s.charm[k]=[num(v[0],0),num(v[1],0)];
     for(const[k,v]of Object.entries(obj(r.tried)))if(k!='__proto__')s.tried[k]=num(v,0);
-    for(const[k,v]of Object.entries(obj(r.asked)))if(N(k))for(const[t,l]of Object.entries(obj(v)))if(t!='__proto__'&&Array.isArray(l))(s.asked[k]=s.asked[k]||{})[t]=l.filter(x=>typeof x=='number').slice(-40);
-    s.track=typeof r.track=='string'&&s.quests[r.track]?r.track:null;return s}
+    for(const[k,v]of Object.entries(obj(r.asked)))if(own(B.npcs,k))for(const[t,l]of Object.entries(obj(v)))if(t!='__proto__'&&Array.isArray(l))(s.asked[k]=s.asked[k]||{})[t]=l.filter(x=>typeof x=='number').slice(-40);
+    s.track=typeof r.track=='string'&&s.quests[r.track]?r.track:null;
+    // version 1 has none of these: it becomes the first life of a family
+    s.gen=Math.floor(num(r.gen,1,1,9999));s.lifeId='l'+s.gen;s.family=list(r.family,200,cleanLife);s.keepsakes=list(r.keepsakes,120,cleanKeep);s.hair0=typeof r.hair0=='number'?num(r.hair0,0,0,4):null;s.farewell=cleanFarewell(r.farewell);
+    if(r.heir&&typeof r.heir=='object')s.heir={relation:REL.includes(r.heir.relation)?r.heir.relation:'child',trait:cleanTrait(r.heir.trait),knownAs:txt(r.heir.knownAs,12)};
+    const w=obj(r.world);s.world={fates:flat(w.fates,200),priceUp:Math.floor(num(w.priceUp,0,0,3)),water:txt(w.water,40)};return s}
   const read=()=>{try{let r=save?.get(KEY);if(typeof r=='string')r=JSON.parse(r);return clean(r)}catch{return null}};
   function commit(){if(depth){dirty=true;return}dirty=false;try{save?.set(KEY,JSON.parse(JSON.stringify(S)))}catch(e){console.warn('save failed',e)}emit('change')}
   function batch(f){depth++;try{return f()}finally{depth--;if(!depth){if(dirty)commit();tell()}}}
@@ -81,13 +101,16 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     pay(n){n=Math.round(n);if(!(n>=0)||S.money<n)return false;if(n){S.money-=n;toast(`Paid $${n}`);commit()}return true},
     earn(n){n=Math.round(n);if(!(n>0))return;S.money+=n;toast(`Received $${n}`);commit()},
     flag:k=>own(S.flags,k)??false,setFlag(k,v=true){S.flags[k]=v;commit()},
-    skill:k=>own(S.skills,k)?.l||0,
+    skill:k=>gating?knack(k):own(S.skills,k)?.l||0,
     // amount is in levels: 0.1 is a tenth of the way to the next one
     train(k,a=.1){const s=own(S.skills,k);if(!s||!(a>0)||s.l>=MAXSK)return;s.p+=a;let up=false;while(s.p>=.9999&&s.l<MAXSK){s.p=Math.max(0,s.p-1);s.l++;up=true}if(s.l>=MAXSK)s.p=0;if(up)toast(`${SK[k]} is now ${s.l}`,'skill');commit()},
     like:n=>own(S.like,n)??N(n)?.like??50,
     addLike(n,a){if(!N(n)||!isFinite(a))return;S.like[n]=clamp(g.like(n)+a,0,100);commit()},
     get name(){return(typeof playerName=='function'?playerName():playerName)||'Neighbour'},
-    get bg(){return S.bg},get place(){return place},get day(){return S.day},
+    get bg(){return S.bg},
+    // the family, as the story sees it
+    get gen(){return S.gen},get heir(){return S.heir},get parent(){return S.family.at(-1)||null},get elder(){return S.family.map(l=>l.name)},
+    fate:n=>own(S.world.fates,n)||'',keepsake:k=>S.keepsakes.some(x=>x.item===k||x.id===k),get place(){return place},get day(){return S.day},
     sleep(){S.day++;toast(`You sleep. Day ${S.day} begins.`);commit()}};
 
   const chance=(skill,dc,like=50)=>Math.round(clamp(60+12*(g.skill(skill)-dc)+(like-50)*.2,10,95));
@@ -101,7 +124,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   // ---- window shell
   const layer=h('div',{cls:'rpg-layer',hidden:true}),toasts=h('div',{cls:'rpg-toasts',role:'status','aria-live':'polite'});root.append(layer,toasts);
   let win=null,back=null,C=null,uid=0;
-  function toast(text,kind=''){if(!text)return;const t=h('div',{cls:'rpg-toast '+kind,text});toasts.append(t);while(toasts.children.length>3)toasts.firstChild.remove();setTimeout(()=>t.remove(),kind=='quest'?6000:4200)}
+  let quiet=false;function toast(text,kind=''){if(!text||quiet)return;const t=h('div',{cls:'rpg-toast '+kind,text});toasts.append(t);while(toasts.children.length>3)toasts.firstChild.remove();setTimeout(()=>t.remove(),kind=='quest'?6000:4200)}
   function meter(label,v,max,text){const cells=h('span',{cls:'rpg-tiles',role:'meter','aria-label':label,'aria-valuemin':0,'aria-valuemax':max,'aria-valuenow':Math.round(v*100)/100,'aria-valuetext':text});
     for(let i=0;i<10;i++){const c=h('i');c.style.setProperty('--f',Math.round(clamp(v/max*10-i,0,1)*100)+'%');cells.append(c)}return cells}
   function open(kind,title,sub,extra=[],cls=''){
@@ -118,7 +141,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   addEventListener('keydown',e=>{
     if(!win||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();const k=e.key,act=document.activeElement,hk=hotkey?.(e)??({e:'act',E:'act',j:'journal',J:'journal',b:'bag',B:'bag'})[k];if(win.grab){e.preventDefault();win.grab(e);return}
     if(win.mapKey&&act?.tagName=='CANVAS'&&win.mapKey(e)){e.preventDefault();return}
-    const stop=()=>e.preventDefault();
+    const stop=()=>e.preventDefault();if(act?.type=='text'&&k!='Tab'&&k!='Escape')return; // letters belong to the name being typed
     if(k=='Tab'){stop();const f=focusables();if(!f.length)return;const i=f.indexOf(act);f[i<0?(e.shiftKey?f.length-1:0):(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();return}
     if(/^Arrow/.test(k)){if(act?.type=='range'&&/Left|Right/.test(k)||act?.dataset?.keys)return;const l=act?.closest?.('[data-list]');if(!l&&win.querySelector('input,.free')){stop();focusMove(win,k.slice(5).toLowerCase());return}if(!l){if(!win.contains(act)||act==win){stop();focusables()[0]?.focus()}return}
       stop();const f=[...l.querySelectorAll('button')].filter(b=>!b.disabled);f[(f.indexOf(act)+(/Down|Right/.test(k)?1:-1)+f.length)%f.length]?.focus();return}
@@ -156,7 +179,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   function runNode(id,said,result){const c=C,n=typeof id=='string'?own(c.nodes,id):id;
     if(!n){if(id!=null)console.warn('no node',id);if(said||result)say(said,'',result);return choose(null)}
     batch(()=>{say(said,safe(n.text,''),result);if(n.do)safe(n.do)});if(C!==c)return;
-    const opts=(n.options||[]).map((o,i)=>({o,i})).filter(({o})=>pass(o)).map(({o,i})=>{const pc=o.check&&chance(o.check.skill,o.check.dc,c.like()),text=String(safe(o.text,'')),nd=o.needs,short=nd&&g.skill(nd.skill)<nd.level;
+    const opts=(n.options||[]).map((o,i)=>({o,i})).filter(({o})=>pass(o)).map(({o,i})=>{const pc=o.check&&chance(o.check.skill,o.check.dc,c.like()),text=String(safe(o.text,'')),nd=o.needs,short=nd&&knack(nd.skill)<nd.level;
       return{text,disabled:!!short,hint:short?`Needs ${SK[nd.skill]||nd.skill} ${nd.level}, you have ${g.skill(nd.skill)}`:pc&&`${SK[o.check.skill]} ${pc}%`,run(){
         batch(()=>{let ok=true,res;if(o.check){ok=roll(o.check.skill,pc,`${c.key}/${typeof id=='string'?id:''}/${i}`);res={ok,text:`${SK[o.check.skill]} check, ${pc}% chance: ${ok?'you succeed.':'you fail.'}`}}
           if(ok&&o.do)safe(o.do); // with a check, effects belong to success
@@ -195,7 +218,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
       {id:'news',label:'Any news?',run:()=>{const l=rumours.filter(pass);let x;if(like()<30)x='Not for you.';else if(nr>=Math.min(l.length,like()>=60?4:2))x=nr?'That is all I have heard.':'Quiet, for once.';else x=String(safe(l[(seed+S.day+nr++)%l.length].text,''));say('Any news?',x);choose(null)}},
       o?.place&&{id:'way',label:`The way to ${o.placeName||o.place}`,run:()=>{const said=`The way to ${o.placeName||o.place}`,p=own(PLACES,o.place);say(said,place==o.place?'You are standing in it.':like()<20?'Find it yourself.':p?p.d:'I could not tell you.');choose(null)}}];return t.filter(Boolean)};
     const was=startTalk({title:name,job,key,like,addLike,topics,nodes:{}});opened(was,'resident',name);if(!C)return true;
-    const v=like();say('',v<30?'What do you want now?':v>=60?`Good to see you again, ${g.name}.`:hello||['Evening.','Mind the wet step.','Yes, neighbour?'][seed%3]);choose(null);return true}
+    const v=like();say('',v<30?'What do you want now?':v>=60?`Good to see you again, ${g.name}.`:hello||S.gen>1&&seed%3==0&&`You are ${S.family.at(-1).name}’s, aren’t you? I knew it by the way you take the stairs.`||['Evening.','Mind the wet step.','Yes, neighbour?'][seed%3]);choose(null);return true}
 
   function examine(id){const o=O(id);if(!o||!pass(o))return false;
     const start=()=>o.nodes?safe(o.start,'start')||'start':o.node,nodes=o.nodes||{};
@@ -203,9 +226,13 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     const c=C,s=start(),first=typeof s=='string'?own(nodes,s):s;runNode(s);if(C===c&&first?.options?.length>1)c.again=()=>examine(id);return true}
 
   // ---- trade
-  const buyPrice=(p,l)=>Math.max(1,Math.round(p*(1-(l-50)/250)));
-  function sellPrice(id,shop,l){const v=I(id)?.value||0,r=shop.buys??.5;if(v<=0||r<=0)return 0;let p=Math.round(v*r*(1+(l-50)/250));const s=own(shop.sells,id);if(s!=null)p=Math.min(p,buyPrice(s,l)-1);return Math.max(0,p)}
-  function trade(){const c=C,shop=c.shop,note=h('p',{cls:'rpg-note',role:'status',text:'Prices shift with how much they like you.'}),pane=h('div',{cls:'rpg-shop rpg-scroll'}),cash=h('strong');
+  const buyPrice=(p,l)=>Math.max(1,Math.round(p*(1-(l-50)/250)))+S.world.priceUp;
+  function sellPrice(id,shop,l){const v=I(id)?.value||0,r=shop.buys??.5;if(v<=0||r<=0)return 0;let p=Math.round(v*r*(1+(l-50)/250));const s=own(shop.sells,id);if(s!=null)p=Math.min(p,buyPrice(s,l)-1-S.world.priceUp);return Math.max(0,p)}
+  // another counter may take over (bag.js): it gets the same prices, and settles quietly
+  let ext=null;
+  function trade(){const c=C,shop=c.shop;if(ext){const l=()=>c.like();close();ext({title:c.title,stock:Object.keys(shop.sells||{}).filter(I).map(id=>({id,price:()=>buyPrice(shop.sells[id],l())})),prices:id=>sellPrice(id,shop,l()),
+      onBuy(id,p){if(S.money<p)return false;S.money-=p;S.items[id]=(own(S.items,id)||0)+1;commit()},onSell(id,p){if(!g.has(id)||!(p>0))return false;if(!--S.items[id])delete S.items[id];S.money+=p;commit()}});return}
+    const note=h('p',{cls:'rpg-note',role:'status',text:'Prices shift with how much they like you.'}),pane=h('div',{cls:'rpg-shop rpg-scroll'}),cash=h('strong');
     const box=h('div',{cls:'rpg-main'},h('div',{cls:'rpg-till'},cash,note,h('button',{type:'button',text:'Done trading',on:()=>{box.replaceWith(c.main);win.classList.remove('trading');say('Buy and sell','Anything else?');choose(null)}})),pane);
     c.main.replaceWith(box);win.classList.add('trading');
     const line=(id,verb,price,why,n,run)=>h('div',{cls:'rpg-ware'},h('div',{},h('b',{text:n>1?`${I(id).name} ×${n}`:I(id).name}),h('p',{text:I(id).desc||''})),
@@ -222,10 +249,10 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   // one menu, many tabs; main.js adds the map, the settings and the help
   const tabs=[{id:'journal',label:'Quests',render:journal},{id:'bag',label:'Bag',render:bag},{id:'you',label:'Character',render:you}];
   let last='journal',beside=null;
-  function openTab(id=last){const t=tabs.find(t=>t.id==id)||tabs[0];last=t.id;const was=open('menu',t.title||t.label,'',tabs.map(q=>h('button',{type:'button',cls:'rpg-tab','data-tab':q.id,'aria-pressed':String(q==t),text:q.label,on:()=>openTab(q.id)})),t.id);
+  function openTab(id=last){const t=tabs.find(t=>t.id==id)||tabs[0];if(t.go){close();return t.go()}last=t.id;const was=open('menu',t.title||t.label,'',tabs.map(q=>h('button',{type:'button',cls:'rpg-tab','data-tab':q.id,'aria-pressed':String(q==t),text:q.label,on:()=>openTab(q.id)})),t.id);
     const body=h('div',{cls:'rpg-body'});win.append(body);const w=win;t.render(body,w);if(win===w&&!w.contains(document.activeElement))w.querySelector(`[data-tab="${t.id}"]`).focus({preventScroll:true});emit('tab',t.id,body);opened(was,t.id);return true}
   const stepTab=d=>openTab(tabs[(tabs.findIndex(t=>t.id==last)+d+tabs.length)%tabs.length].id);
-  function addTab(t,before){const i=tabs.findIndex(q=>q.id==before);tabs.splice(i<0?tabs.length:i,0,t)}
+  function addTab(t,before){const same=tabs.findIndex(q=>q.id==t.id);if(same>=0){tabs[same]=t;return}const i=tabs.findIndex(q=>q.id==before);tabs.splice(i<0?tabs.length:i,0,t)}
   const openJournal=()=>openTab('journal'),openBag=()=>openTab('bag');
   function journal(body){const pane=h('div',{cls:'rpg-main rpg-scroll',tabindex:0,'aria-label':'Active quests'}),side=h('div',{cls:'rpg-side rpg-scroll',tabindex:0,'aria-label':'Completed quests'});body.append(pane,side);const all=quests();
     const old=(q,n)=>q.history.slice(0,n).reverse().map(e=>h('p',{cls:'past'},h('b',{text:`Day ${e.day}`}),h('span',{text:e.text})));
@@ -248,12 +275,32 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   // a window for others to fill
   function panel(kind,title,sub,build){const was=open(kind,title,sub);build(win);if(!win.contains(document.activeElement)||document.activeElement==win)(win.querySelector('.first')||win.querySelector('button:not(.rpg-x)')||win).focus({preventScroll:true});opened(was,kind)}
 
-  function newGame(bgId){close();const b=(story.backgrounds||[]).find(x=>x.id==bgId)||story.backgrounds?.[0];S=fresh();S.started=true;
+  function newGame(bgId){close();useStory(first);const b=(story.backgrounds||[]).find(x=>x.id==bgId)||story.backgrounds?.[0];S=fresh();S.started=true;
     batch(()=>{if(b){S.bg=b.id;S.money=b.money||0;for(const k in SK)S.skills[k].l=clamp(b.skills?.[k]??3,1,MAXSK);for(const[i,n]of Object.entries(b.items||{}))if(I(i))S.items[i]=n}
       if(story.start)safe(story.start);commit()});return true}
-  function load(){const s=read();if(!s)return false;close();S=s;emit('change');return true}
-  function reset(){close();S=fresh();try{save?.set(KEY,null)}catch{}emit('change')}
-  return{g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,panel,track,cycle,h,close,el:()=>win,heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
+  function load(){const s=read();if(!s)return false;close();S=s;useStory(S.story);emit('change');return true}
+  function reset(){close();S=fresh();useStory(first);try{save?.set(KEY,null)}catch{}emit('change')}
+  // ---- one life to the next
+  // null while the story runs; then {end: the ending's stage, day: when it came}. A life without a main story may close after a week.
+  function ended(){const m=story.main,q=m&&own(S.quests,m);if(!S.started)return null;if(!m)return{end:0,day:1+Math.max(0,story.quiet??4)};return q&&(Q(m)?.done||[]).includes(q.s)?{end:q.s,day:q.h.at(-1)?.[0]==q.s?q.h.at(-1)[1]:S.day}:null}
+  function farewell(o){if(!S.started)return;if(o===null){S.farewell=null;delete S.quests.farewell;if(S.track=='farewell')S.track=active().pop()||null}
+    else{S.farewell=cleanFarewell({stage:'',day:S.day,...S.farewell,...o});if(S.farewell.stage&&S.farewell.stage!='asked'&&Q('farewell')&&!S.quests.farewell){S.quests.farewell={s:10,h:[[10,S.day]]};S.track='farewell'}}commit()}
+  // p: {story,relation,name,look,bg,trait,ending,text,remembered,facts,fates,keepsakes,carry}. Pure: the running game is not touched
+  function nextLife(p){const n=fresh(),B=book(p.story),b=(B.backgrounds||[]).find(x=>x.id==p.bg)||B.backgrounds?.[0],id='l'+S.gen,me=g.name,keep=(p.keepsakes||[]).map(k=>({...k,from:id,by:me}));
+    Object.assign(n,{started:true,gen:S.gen+1,story:p.story,bg:b?.id||'',money:S.money,hair0:p.look?.hairC>=0&&p.look.hairC<5?p.look.hairC:null});for(const k in SK)n.skills[k].l=clamp(b?.skills?.[k]??3,1,MAXSK);
+    const t=p.trait&&{...p.trait,from:p.trait.from||me};if(t?.plus)n.skills[t.skill].l=Math.min(MAXSK,n.skills[t.skill].l+1);n.heir={relation:p.relation,trait:t||null,knownAs:id};
+    for(const[k,v]of Object.entries(S.items)){const d=I(k);if(!d)continue;let c=v;const mine=keep.some(x=>x.item===k);if(k!='flatkey'&&!(d.value>0)){if(!mine)keep.push({id:k,item:k,name:d.name,from:id,by:me,line:''});c=0}else if(mine&&k!='flatkey')c--;if(c>0)n.items[k]=c}
+    for(const[k,v]of Object.entries(S.flags))if(/^home_/.test(k)||(p.carry||[]).includes(k))n.flags[k]=v;
+    for(const[k,x]of Object.entries(B.npcs||{})){const own_=own(S.like,k),up=x.childOf&&own(S.like,x.childOf);if(own_!=null)n.like[k]=50+(own_-50)*.4;else if(up!=null)n.like[k]=50+(up-50)*.2}
+    n.keepsakes=[...S.keepsakes,...keep];const e=ended();
+    n.family=[...S.family,{id,name:me,look:p.parentLook,relation:S.heir?.relation||null,bg:S.bg,work:(story.backgrounds||[]).find(x=>x.id==S.bg)?.name||'',story:S.story,end:e?.end||0,ending:p.ending,text:p.text,days:S.day,skills:Object.fromEntries(Object.keys(SK).map(k=>[k,S.skills[k].l])),trait:S.heir?.trait||null,remembered:p.remembered,open:active().filter(q=>q!='farewell'&&q!=story.main).map(q=>Q(q).title),facts:p.facts,news:p.news}]
+      .map((l,i,a)=>i<a.length-FULL?{...l,look:null,remembered:[],open:[],news:[],facts:{}}:l);
+    n.world={fates:{...S.world.fates,...p.fates},priceUp:Math.min(3,S.world.priceUp+1),water:p.ending||''};return n}
+  // builds the next life, lets its story begin, and gives it to write(state). If anything fails, the old life goes on as if nothing had happened
+  function handover(p,write){if(!S.started||!own(all,p.story))return false;const old=S,was=story.id;close();quiet=true;depth++;let ok=false;
+    try{const n=nextLife(p);S=n;useStory(p.story);if(story.start)story.start(g);if(S.items.flatkey>1)S.items.flatkey=1;const c=clean(JSON.parse(JSON.stringify(S)));if(!c)throw Error('The next life did not come out whole.');S=c;if(write&&write(JSON.parse(JSON.stringify(S)))===false)throw Error('The next life could not be saved.');ok=true}
+    catch(e){console.error(e);S=old;useStory(was)}finally{depth--;quiet=false;dirty=false;moved=[];follow=null}emit('change');return ok}
+  return{ended,farewell,handover,clean:r=>clean(r),story,g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,setTrade:f=>{ext=f},panel,track,cycle,h,close,el:()=>win,heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
     npcActive:id=>!!N(id)&&pass(N(id)),objActive:id=>!!O(id)&&pass(O(id)),objective,quests,markers,setPlace(id){if(id!==place){place=id??null;emit('change')}},
     onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),onTab:sub('tab'),toast:t=>toast(t)}
 }

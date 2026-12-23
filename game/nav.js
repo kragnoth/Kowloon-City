@@ -7,13 +7,14 @@ const Q=4,S=C/Q,W=N*Q,DIRS=[[1,0],[0,1],[1,1],[1,-1]]; // four fine steps per ce
 export const floorName=f=>f?f+'/F':'G/F';
 
 /* ---------- who or what a quest step is about: people by id, things with @ in front, the first is the obvious one ---------- */
-const open=(...l)=>l.filter(Boolean);
+const open=(...l)=>[...new Set(l.filter(Boolean))];
 // before the meeting: whatever is still missing for each plan; once one plan is ready, Miss Ng
 // or, while fewer than three hands are sure, whoever could still be asked today, or your bed when nobody is left to ask
 const hall=(g,heard,story)=>{const P=[g.has('bearing')&&g.flag('fundok')&&'repair',g.flag('formsdone')&&'mains',g.has('contract')&&'sale'].filter(Boolean),all=Object.keys(story.npcs);
   if(P.length){if(g.stage('water')<80)return['!ng'];const ask=[];for(const p of P){const sure=all.filter(v=>g.flag('vote_'+v)===p).length+(g.flag('told')&&p!='sale'?1:0);if(sure>2)return['!ng'];for(const v of all)if(story.npcs[v].nodes['mt_'+p]&&!P.includes(g.flag('vote_'+v))&&(g.flag('t_'+v+p)!==g.day||g.like(v)>=60)&&!ask.includes(v))ask.push(v)}return ask.length?ask:g.flag('t_speech')===g.day?['!@bed']:['!ng']}
   const f=g.stage('fund');
   return[...new Set([!g.has('bearing')&&'tsang',...(g.flag('fundok')?[]:f>=20&&f<40?[].concat(AIM.fund[f](g)):['lo']),...(g.has('forms')?[!g.flag('signB')&&'cheung',!g.flag('signC')&&'szeto']:['wingsze']),'raymond','@valve',g.stage('water')<80&&'ng'].filter(Boolean))]};
+const LEND=['yip','lo','bing','ming','boyi','tsang'];
 export const AIM={
   water:{10:'kwok',20:'@tank',30:'mak',40:'leung',50:'szeto',60:'@pump',
     70:hall,80:hall},
@@ -22,21 +23,26 @@ export const AIM={
   cert:{10:'siulan',20:g=>open('fung',g.flag('sawcert')&&!g.flag('certletter')&&'szeto')},
   letters:{10:'cheung',20:'szeto',30:g=>g.flag('foundson')?'szeto':['bing','cheung']},
   fund:{10:'lo',20:()=>['lau','leung'],30:g=>open(!g.flag('c_lau')&&'lau',!g.flag('c_leung')&&'leung')},
-  lights:{10:'@fusebox',20:g=>g.has('fusewire')?['@fusebox','tsang']:['tsang','wan']}};
+  lights:{10:'@fusebox',20:g=>g.has('fusewire')?['@fusebox','tsang']:['tsang','wan']},
+  // the second story
+  ad_address:{10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)))},
+  ad_parcel:{10:['yip','bing','cheung'],20:'kayan'},
+  ad_rail:{10:['ming','boyi'],20:'mok'}};
 
 /* ---------- the graph ---------- */
 export function planner(city){
   const X=[],Y=[],Z=[],K=[],R=[],E=[],mask=[],g0=new Int32Array(W*W).fill(-1),g1=new Int32Array(W*W).fill(-1); // E: extra links [node,cost,len]
   const add=(x,y,z,k,ref=null)=>{X.push(x);Y.push(y);Z.push(z);K.push(k);R.push(ref);E.push(null);mask.push(0);return X.length-1};
   const pr={x:0,z:0,y:0},ok=(x,y,z,r=.27,d=.03)=>{pr.x=x;pr.z=z;pr.y=y;city.collide(pr,r);if(hypot(pr.x-x,pr.z-z)>d)return false;const f=city.floorY(x,z,y);return f!==null&&abs(f-y)<.12};
+  const room_=(x,y,z,r)=>{pr.x=x;pr.z=z;pr.y=y;city.collide(pr,r);return hypot(pr.x-x,pr.z-z)<=.03}; // ok() where the floor is known
   const link=(a,b,k=1)=>{const l=hypot(X[a]-X[b],Y[a]-Y[b],Z[a]-Z[b]);(E[a]||(E[a]=[])).push([b,l*k,l]);(E[b]||(E[b]=[])).push([a,l*k,l])};
   const street=(x,z,y)=>y>1.2||!city.solid[floor(z/C)*N+floor(x/C)]; // lobbies are walkable, but alleys do not lead through them
   const los=(ax,az,bx,bz,y,r=.27,ins=false)=>{const l=hypot(bx-ax,bz-az),n=Math.ceil(l/.26);for(let i=0;i<=n;i++)if(!ins&&!street(ax+(bx-ax)*i/n,az+(bz-az)*i/n,y)||!ok(ax+(bx-ax)*i/n,y,az+(bz-az)*i/n,r))return false;return true};
   const idx=(x,z)=>floor(z/S)*W+floor(x/S);
   // open ground and roofs: a fine grid tested against the real colliders
-  const fill=(cx,cz,y,g,k)=>{for(let j=0;j<Q;j++)for(let i=0;i<Q;i++){const x=(cx*Q+i+.5)*S,z=(cz*Q+j+.5)*S;if(ok(x,y,z))g[(cz*Q+j)*W+cx*Q+i]=add(x,y,z,k,ok(x,y,z,.52)?0:1)}};
+  const fill=(cx,cz,y,g,k)=>{for(let j=0;j<Q;j++)for(let i=0;i<Q;i++){const x=(cx*Q+i+.5)*S,z=(cz*Q+j+.5)*S;if(room_(x,y,z,.27))g[(cz*Q+j)*W+cx*Q+i]=add(x,y,z,k,room_(x,y,z,.52)?0:1)}};
   for(const[x,z]of city.open)fill(x,z,0,g0,'g');for(const[x,z,h]of city.roofCells)fill(x,z,h*H,g1,'r');
-  for(const g of[g0,g1])for(let i=0;i<W*W;i++){const a=g[i];if(a<0)continue;const x=i%W,z=floor(i/W);DIRS.forEach(([p,q],d)=>{const nx=x+p,nz=z+q;if(nx<0||nz<0||nx>=W||nz>=W)return;const b=g[nz*W+nx];if(b<0||abs(Y[a]-Y[b])>.1||!street((X[a]+X[b])/2,(Z[a]+Z[b])/2,Y[a])||!ok((X[a]+X[b])/2,Y[a],(Z[a]+Z[b])/2))return;mask[a]|=1<<d;mask[b]|=16<<d})}
+  for(const g of[g0,g1])for(let i=0;i<W*W;i++){const a=g[i];if(a<0)continue;const x=i%W,z=floor(i/W);DIRS.forEach(([p,q],d)=>{const nx=x+p,nz=z+q;if(nx<0||nz<0||nx>=W||nz>=W)return;const b=g[nz*W+nx];if(b<0||abs(Y[a]-Y[b])>.1||!street((X[a]+X[b])/2,(Z[a]+Z[b])/2,Y[a])||!room_((X[a]+X[b])/2,Y[a],(Z[a]+Z[b])/2,.27))return;mask[a]|=1<<d;mask[b]|=16<<d})}
   const fineN=X.length,cellIx=new Int32Array(fineN),lay=new Uint8Array(fineN);[g0,g1].forEach((g,l)=>{for(let i=0;i<W*W;i++)if(g[i]>=0){cellIx[g[i]]=i;lay[g[i]]=l}});
   const nearFine=(x,y,z,rad)=>{const g=y<1.2?g0:g1,o=[],n=Math.ceil(rad/S),cx=floor(x/S),cz=floor(z/S);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const p=cx+i,q=cz+j;if(p<0||q<0||p>=W||q>=W)continue;const a=g[q*W+p];if(a<0||abs(Y[a]-y)>.8)continue;const d=hypot(X[a]-x,Z[a]-z);if(d<=rad)o.push([a,d])}return o.sort((a,b)=>a[1]-b[1])};
   const attach=(n,rad=1.5,k=1)=>{for(const[q,r]of[[.24,rad],[.2,2.2]]){let c=0;for(const[a]of nearFine(X[n],Y[n],Z[n],r)){if(c>7)break;if(los(X[n],Z[n],X[a],Z[a],Y[n],q)){link(n,a,k);c++}}if(c)return c}return 0};

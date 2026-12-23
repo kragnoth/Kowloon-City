@@ -1,4 +1,4 @@
-// Residents: one shared mesh, four builds for each sex, 29 sculpted faces, swappable clothes and hair, an IK walk, and lids, jaw, breath and hems moved in the vertex shader.
+// Residents: one shared mesh, four builds for each sex, 32 sculpted faces, swappable clothes and hair, an IK walk, and lids, jaw, breath and hems moved in the vertex shader.
 import * as T from 'three';
 const {sin,cos,PI,abs,min,max,hypot,atan2,acos,floor}=Math;
 const lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)},clamp=(x,a,b)=>min(b,max(a,x));
@@ -11,7 +11,7 @@ export const OPT={
   eyes:['#2b1a13','#4a2d1b','#6f4727','#93703a','#61754f','#64809a'],
   outer:['None','Jacket','Long coat','Vest','Apron'],hat:['None','Straw hat','Beanie','Flat cap','Headscarf'],top:['T-shirt','Button shirt'],sleeves:['Short','Long'],legs:['Shorts','Trousers','Skirt'],feet:['Barefoot','Shoes','Sandals'],beard:['None','Full'],
   // what the creator offers for each sex: [male, female]
-  sex:['Male','Female'],builds:[['Lean','Average','Broad','Stocky'],['Slim','Average','Full','Sturdy']],faces:[[0,1,2,3,8,9,10,11,12,13,14,15,16,17,28],[4,5,6,7,18,19,20,21,22,23,24,25,26,27]],hairs:[[1,9,2,0,5,8,7,4,11],[4,11,3,10,7,6,5,9,2,1,8]],legsFor:[[0,1],[0,1,2]]};
+  sex:['Male','Female'],builds:[['Lean','Average','Broad','Stocky'],['Slim','Average','Full','Sturdy']],faces:[[0,1,2,3,8,9,10,11,12,13,14,15,16,17,28,29,31],[4,5,6,7,18,19,20,21,22,23,24,25,26,27,30]],hairs:[[1,9,2,0,5,8,7,4,11],[4,11,3,10,7,6,5,9,2,1,8]],legsFor:[[0,1],[0,1,2]]};
 const HG=[null,'h_crop','h_side','h_bob','h_long','h_curly','h_bun','h_tail','h_hawk','h_part','h_braid','h_wave'],HATS=[null,'hat_straw','hat_beanie','hat_flat','hat_scarf'];
 const DEF={sex:0,build:1,muscle:0,height:1,face:0,eyes:0,skin:2,hair:1,hairC:0,beard:0,shirt:0,top:0,sleeves:0,legs:1,pants:3,feet:1,shoes:3,outer:0,outerC:1,hat:0,hatC:1};
 // rows for the creator, same shape as UI in main.js
@@ -19,7 +19,7 @@ export const UI_EXTRA=[{tab:'head',at:1,row:['Eyes','eyes','sw',OPT.eyes]},{tab:
 const un=(b,A)=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new A(u.buffer)};
 const SUR=['Chan','Lau','Kwok','Yip','Tsang','Mak','Fung','Lo','Pang','Szeto','Cheung','Leung','Ng','Ho'],GIV=[['Wai','Siu-ming','Ka-fai','Kit','Tin-yau','Chi-keung','Man-wai','Wing-lok','Kwok-wah','Ho-yin','Yiu-tung','Chun','Shing','Pak-ho'],['Mei-ling','Yuk','Lan','Suk-yee','Fong','Wai-ling','Siu-fan','Ka-yan','Oi-lin','Hau-yee','Lai-kuen','Yin-ping','Sau-ying','Bik-ha']];
 // where a face's family is from: names, skin tones, eye colors. Anything not listed is Hong Kong Chinese
-const KIN={10:'s',20:'s',11:'m',21:'m',25:'m',12:'e',22:'e',14:'x',24:'x',15:'n'},OLD=[2,7,9,15,19,27,1,25],
+const KIN={10:'s',20:'s',11:'m',21:'m',25:'m',12:'e',22:'e',14:'x',24:'x',15:'n',29:'n',30:'n',31:'e'},OLD=[2,7,9,15,19,27,1,25,12],MATURE=[3,6,13,17],
   FROM={s:{sur:['Gill','Mehta','Rahman','Khan','Fernandes'],giv:[['Arjun','Imran','Harish','Joseph'],['Anita','Farah','Meena','Teresa']],skin:[4,5,5,6],eyes:[0,0,1,2]},m:{sur:['Santos','Reyes','Nguyen','Tran','Halim'],giv:[['Ramon','Minh','Daniel','Yusof'],['Rosa','Linh','Aminah','Luz']],skin:[3,3,4,4],eyes:[0,0,1]},
     e:{sur:['Marsh','Whitlow','Pereira','Doyle'],giv:[['Peter','Alan','Miguel'],['Helen','Joan','Ines']],skin:[0,0,1],eyes:[2,3,4,5,5]},x:{sur:['Remedios','Xavier','Lau','Chan'],giv:[['Anthony','Victor','Leo'],['Grace','Marie','Irene']],skin:[1,1,2],eyes:[1,2,2,3]},n:{sur:['Gurung','Rai','Thapa'],giv:[['Dil','Hari','Suraj'],['Maya','Sita','Kamala']],skin:[3,4],eyes:[0,1]}};
 export const randomName=(f=Math.random,sex=f()<.5?0:1,face)=>{const k=FROM[KIN[face]],S=k?.sur||SUR,g=(k?.giv||GIV)[sex>=.5?1:0],a=S[floor(f()*S.length)],b=g[floor(f()*g.length)];return k?`${b} ${a}`:`${a} ${b}`};
@@ -32,8 +32,8 @@ export function randomLook(f=Math.random,want_){const i=n=>floor(f()*n),p=a=>a[i
   if(f()<.26)l.hat=w?p(old?[1,4,4,4]:[1,2,3,4,4]):p([1,2,3,3,2]);if(l.hat==4)l.hatC=p([4,5,6,8,9,10,0]);return l}
 
 // a suggested heir: 'child' or 'sibling' take after the parent, a 'ward' is simply someone new. hairC0, if set, is the parent's own color before grey or dye
-export function heirLook(par,sex,rng=Math.random,kin='child'){sex=sex>=.5?1:0;const l=randomLook(rng,sex);if(kin=='ward')return l;const st=(v,a,b)=>clamp(Math.round(v??a)+floor(rng()*3)-1,a,b),P=OPT.faces[par.sex>=.5?1:0],K=KIN[par.face],F=OPT.faces[sex].filter(k=>KIN[k]==K&&!OLD.includes(k)),nat=c=>c>=0&&c<=4;
-  l.face=F[max(0,P.indexOf(par.face))%4%F.length]??OPT.faces[sex][0];l.skin=st(par.skin??2,0,7);l.build=st(par.build??1,0,3);l.height=clamp((par.height??1)+(rng()-.5)*.1,.88,1.12);l.hairC=nat(par.hairC)?par.hairC:nat(par.hairC0)?par.hairC0:floor(rng()*3);l.eyes=st(par.eyes??0,0,OPT.eyes.length-1);
+export function heirLook(par,sex,rng=Math.random,kin='child'){sex=sex>=.5?1:0;const l=randomLook(rng,sex);if(kin=='ward')return l;const st=(v,a,b)=>clamp(Math.round(v??a)+floor(rng()*3)-1,a,b),P=OPT.faces[par.sex>=.5?1:0],K=KIN[par.face],F=OPT.faces[sex].filter(k=>KIN[k]==K&&!OLD.includes(k)&&!MATURE.includes(k)),nat=c=>c>=0&&c<=4;
+  l.face=F[max(0,P.indexOf(par.face))%4%F.length];l.skin=st(par.skin??2,0,7);l.build=st(par.build??1,0,3);l.height=clamp((par.height??1)+(rng()-.5)*.1,.88,1.12);l.hairC=nat(par.hairC)?par.hairC:nat(par.hairC0)?par.hairC0:floor(rng()*3);l.eyes=st(par.eyes??0,0,OPT.eyes.length-1);
   // the family name comes first in Chinese names and last in the others
   const a=(par.name||'').trim().split(/\s+/),give=randomName(rng,sex,par.face).split(' ');if(a.length>1)l.name=SUR.includes(a[0])?`${a[0]} ${K?give[0]:give[1]}`:`${K?give[0]:give[1]} ${a[a.length-1]}`;return l}
 
