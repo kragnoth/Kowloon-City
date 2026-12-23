@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Walled city walkabout</title>
-<meta name="claude:search" content="A retro 3D walkabout through a generated walled city of stacked flats, caged balconies, neon signs and wet alleys, inspired by Kowloon. The player builds a resident with a role-playing style character creator, then explores alleys and ground-floor rooms on foot. Low-poly models with hand-painted textures in the manner of early 2000s console games.">
+<title>Kam Shing</title>
+<meta name="claude:search" content="A retro 3D role-playing game in a generated walled city of stacked flats, neon signs and wet alleys, inspired by Kowloon. The player creates a resident, climbs stairwells, crosses rooftops, talks to neighbours and settles their troubles through quests, trade and skill checks. Low-poly models with hand-painted textures in the manner of early 2000s console games.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@900&display=swap">
+<link rel="stylesheet" href="rpg.css">
 <style>
 :root{color-scheme:dark;--ink:#f6ecdc;--pan:#241a22f2;--hi:#3fd6c4;--rust:#d9603a}*{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#1c1826;color:var(--ink);font:500 17px/1.35 "Barlow Condensed","Arial Narrow",sans-serif}
@@ -23,20 +24,24 @@ input[type=range]{width:100%;accent-color:var(--hi);height:32px;margin:0}input[t
 .hud{position:fixed;display:flex;gap:6px;flex-wrap:wrap}#tl{left:16px;top:14px;align-items:flex-start;flex-direction:column;pointer-events:none;text-shadow:0 1px 3px #000}#tr{right:16px;top:14px;justify-content:flex-end}#bl{left:16px;bottom:14px;right:180px;pointer-events:none;text-shadow:0 1px 3px #000}
 .hud button{background:#241a22d9}.hud button[aria-pressed=true]{background:var(--hi)}
 #map{position:fixed;right:16px;bottom:16px;width:140px;height:140px;border-radius:3px;background:#1a141dcc}
-#who{position:fixed;transform:translate(-50%,-100%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000,0 0 2px #000;line-height:1.15;display:none;white-space:nowrap}#who b{display:block;font-size:19px;font-weight:600}#who span{color:#ffd9a0}
+#who{position:fixed;transform:translate(-50%,-100%);text-align:center;background:#241a22d9;text-shadow:none;line-height:1.15;display:none;white-space:nowrap;padding:6px 14px 7px;min-height:44px}#who i{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);font-style:normal;font-weight:700;font-size:15px;background:var(--hi);color:#132321;border-radius:3px;padding:0 8px;line-height:22px}#who b{display:block;font-size:19px;font-weight:600}#who span{color:#ffd9a0}
+#cash{color:#ffd9a0;font-size:19px}#obj{max-width:300px;margin-top:4px;line-height:1.3;background:#241a22e0;padding:9px 13px 10px;border-radius:3px;text-shadow:none}#obj b{display:block;color:var(--hi);font-size:18px}#obj span{display:block}#obj i{font-style:normal;color:#ffd9a0}#ui{position:relative;z-index:5}.rpg-toasts{top:auto;bottom:64px}.busy .rpg-toasts{bottom:auto}.busy #tr,.busy #obj,.busy #bl,.busy #map,.busy #who{visibility:hidden}
+#intro{position:fixed;inset:0;z-index:6;display:none;place-content:center;justify-items:center;gap:22px;padding:24px;background:#17111aeb}#introtext{max-width:560px;font-size:20px;line-height:1.45}#introtext h1{font-size:52px;margin-bottom:14px}#introgo{background:var(--rust);color:#1d0d08;font-weight:700;font-size:20px;padding:0 28px}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.bg{display:block;text-align:left;padding:12px 14px;line-height:1.3}.bg b{display:block;font-size:20px}.bg span{display:block}.bg small{display:block;font-size:15px;margin-top:5px;opacity:.85;white-space:pre-wrap}.bg:disabled{opacity:.4}
 #stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #fff7;display:none;pointer-events:none}#stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fff9}
 #msg{position:fixed;inset:0;display:grid;place-items:center;background:#1c1826;font-size:22px;text-align:center;padding:24px}
 .play #maker,body:not(.play) .hud,body:not(.play) #map{display:none}
-@media(max-width:760px){#maker{left:0;top:42%;width:auto;padding:12px 14px 0;gap:8px}h1{font-size:24px}#maker .foot{padding:6px 0 10px}#map{width:96px;height:96px}#tl{top:118px}#bl{right:130px}}
+@media(max-width:760px){#maker{left:0;top:42%;width:auto;padding:12px 14px 0;gap:8px}h1{font-size:24px}#maker .foot{padding:6px 0 10px}#map{width:96px;height:96px}#tl{top:118px}#obj{max-width:230px;font-size:15px}.tabs button{font-size:16px}#introtext{font-size:18px}#bl{right:130px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D view of the city"></canvas>
-<section id="maker" aria-label="Character creator"><h1>Who lives here?</h1><input id="name" type="text" maxlength="28" aria-label="Name" autocomplete="off">
-<div class="tabs" role="group" aria-label="Section"><button data-t="body">Body</button><button data-t="head">Head</button><button data-t="wear">Clothes</button></div>
-<div id="rows"></div><div class="foot"><button id="rnd">Randomize</button><button id="go">Enter the city</button></div></section>
-<div class="hud" id="tl"><b id="place" style="font-size:22px"></b></div>
-<div class="hud" id="tr"><button data-m="n64">N64</button><button data-m="ps2">PS2</button><button data-m="ps3">PS3</button><button id="run" aria-pressed="false">Run</button><button id="edit">Character</button><button id="newc">New city</button></div>
+<section id="maker" aria-label="Character creator"><h1>Who are you?</h1><input id="name" type="text" maxlength="28" aria-label="Name" autocomplete="off">
+<div class="tabs" role="group" aria-label="Section"><button data-t="body">Body</button><button data-t="head">Head</button><button data-t="wear">Clothes</button><button data-t="past">Past</button></div>
+<div id="rows"></div><div class="foot"><button id="rnd">Randomize</button><button id="again" hidden>New life</button><button id="go">Begin</button></div></section>
+<div class="hud" id="tl"><b id="place" style="font-size:22px"></b><span id="cash"></span><div id="obj"><b></b><span></span><i></i></div></div>
+<div class="hud" id="tr"><button data-m="n64">N64</button><button data-m="ps2">PS2</button><button data-m="ps3">PS3</button><button id="bj">Journal</button><button id="bb">Bag</button><button id="run" aria-pressed="false">Run</button><button id="edit">Character</button><button id="newc">New city</button></div>
 <div class="hud" id="bl"><span id="help"></span></div><canvas id="map" width="280" height="280" aria-label="Map"></canvas>
-<div id="who"><b></b><span></span></div><div id="stick"><i></i></div><div id="msg">Stacking the flats…</div>
+<button id="who"><b></b><span></span><i></i></button><div id="ui"></div><div id="intro"><div id="introtext"></div><button id="introgo">Step inside</button></div><div id="stick"><i></i></div><div id="msg">Stacking the flats…</div>
 <script type="module" src="main.js"></script></body></html>

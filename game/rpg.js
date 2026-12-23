@@ -64,7 +64,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
       toast(isDone(q)?`Quest complete: ${d.title}`:c?`Journal updated: ${d.title}`:`New quest: ${d.title}`,'quest');commit()},
     has:(i,n=1)=>(own(S.items,i)||0)>=n,
     give(i,n=1){if(!I(i))return console.warn('no item',i);if(!(n>=1))return;S.items[i]=(own(S.items,i)||0)+n;toast(`Received ${count(n,I(i).name)}`);commit()},
-    take(i,n=1){if(!(n>=1)||!g.has(i,n))return false;if(!(S.items[i]-=n))delete S.items[i];toast(`Gave up ${count(n,I(i).name)}`);commit();return true},
+    take(i,n=1){if(!(n>=1)||!g.has(i,n))return false;if(!(S.items[i]-=n))delete S.items[i];toast(`Removed from your bag: ${count(n,I(i).name)}`);commit();return true},
     get money(){return S.money},
     pay(n){n=Math.round(n);if(!(n>=0)||S.money<n)return false;if(n){S.money-=n;toast(`Paid $${n}`);commit()}return true},
     earn(n){n=Math.round(n);if(!(n>0))return;S.money+=n;toast(`Received $${n}`);commit()},
@@ -89,7 +89,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
   // ---- window shell
   const layer=h('div',{cls:'rpg-layer',hidden:true}),toasts=h('div',{cls:'rpg-toasts',role:'status','aria-live':'polite'});root.append(layer,toasts);
   let win=null,back=null,C=null,uid=0;
-  function toast(text,kind=''){if(!text)return;const t=h('div',{cls:'rpg-toast '+kind,text});toasts.append(t);while(toasts.children.length>4)toasts.firstChild.remove();setTimeout(()=>t.remove(),kind=='quest'?6000:4200)}
+  function toast(text,kind=''){if(!text)return;const t=h('div',{cls:'rpg-toast '+kind,text});toasts.append(t);while(toasts.children.length>3)toasts.firstChild.remove();setTimeout(()=>t.remove(),kind=='quest'?6000:4200)}
   function meter(label,v,max,text){const cells=h('span',{cls:'rpg-tiles',role:'meter','aria-label':label,'aria-valuemin':0,'aria-valuemax':max,'aria-valuenow':Math.round(v*100)/100,'aria-valuetext':text});
     for(let i=0;i<10;i++){const c=h('i');c.style.setProperty('--f',Math.round(clamp(v/max*10-i,0,1)*100)+'%');cells.append(c)}return cells}
   function open(kind,title,sub,extra=[]){
@@ -101,7 +101,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
   function close(){if(!win)return;win=C=null;layer.hidden=true;layer.replaceChildren();const b=back;back=null;
     const t=b&&b!=document.body&&b.isConnected?b:document.querySelector('canvas[tabindex]');t?.focus({preventScroll:true});emit('close')}
   const opened=(was,...a)=>{if(!was)emit('open',...a);return true};
-  const focusables=()=>[...win.querySelectorAll('button,[tabindex="0"]')].filter(e=>!e.disabled&&(e.offsetParent!==null||!e.getClientRects||navigator.userAgent.includes('jsdom')));
+  const focusables=()=>[...win.querySelectorAll('button,summary,[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]'));
 
   addEventListener('keydown',e=>{
     if(!win||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();const k=e.key,act=document.activeElement;
@@ -124,7 +124,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
     const log=h('div',{cls:'rpg-log rpg-scroll',role:'log','aria-live':'polite','aria-label':talk?'Conversation':'What you see',tabindex:0}),choice=h('div',{cls:'rpg-replies','data-list':true,role:'group','aria-label':'Replies'});
     const main=h('div',{cls:'rpg-main'},log,choice),side=h('nav',{cls:'rpg-topics rpg-side','data-list':true,'aria-label':'Topics'});
     win.append(h('div',{cls:'rpg-body'},main,talk&&side));
-    C={log,choice,side,mood,main,key,like,addLike,topics,nodes,shop,talk,title,asked:new Set,turn:0};paintLike();return was}
+    C={log,choice,side,mood,main,key,like,addLike,topics,nodes,shop,talk,title,asked:new Set};paintLike();return was}
   function paintLike(){if(!C?.talk)return;const v=Math.round(C.like()),w=v<20?'Hostile':v<40?'Wary':v<60?'Neutral':v<80?'Friendly':'Trusts you';
     if(C.shown===v)return;C.shown=v;C.mood.replaceChildren(h('span',{text:w}),meter('How much they like you',v,100,`${v} out of 100, ${w}`))}
   // one exchange: what you said, any check result, the answer
@@ -163,7 +163,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
 
   function talk(id){const n=N(id);if(!n||!pass(n))return false;
     const was=startTalk({title:n.name,job:n.job,key:id,like:()=>g.like(id),addLike:v=>g.addLike(id,v),nodes:n.nodes,shop:n.shop,
-      topics:()=>(n.topics||[]).filter(pass).map(t=>({id:t.id,label:String(safe(t.label,'')),run:()=>runNode(t.node,String(safe(t.label,''))) }))});
+      topics:()=>(n.topics||[]).filter(pass).map(t=>({id:t.id,label:cap(String(safe(t.label,''))),run:()=>runNode(t.node,cap(String(safe(t.label,'')))) }))});
     const gr=(n.greet||[]).find(pass);opened(was,'talk',id);if(!C)return true;
     if(gr?.node)runNode(gr.node);else{batch(()=>{say('',safe(gr?.text,'')||'Yes?');if(gr?.do)safe(gr.do)});choose(null)}return true}
 
@@ -186,8 +186,7 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
   function examine(id){const o=O(id);if(!o||!pass(o))return false;
     const start=()=>o.nodes?safe(o.start,'start')||'start':o.node,nodes=o.nodes||{};
     const was=startTalk({kind:'look',title:o.name,job:cap(String(safe(o.verb,'')||'')),key:'obj:'+id,like:()=>50,addLike(){},topics:()=>[],nodes});opened(was,'examine',id);if(!C)return true;
-    const s=start(),first=typeof s=='string'?own(nodes,s):s;if(first?.options&&first.options.length>1)C.again=()=>{C.again=null;const c=C;runNode(start());c.again=()=>examine(id)};
-    const again=C.again&&(()=>examine(id));C.again=null;const c=C;runNode(s);if(C===c)c.again=again;return true}
+    const c=C,s=start(),first=typeof s=='string'?own(nodes,s):s;runNode(s);if(C===c&&first?.options?.length>1)c.again=()=>examine(id);return true}
 
   // ---- trade
   const buyPrice=(p,l)=>Math.max(1,Math.round(p*(1-(l-50)/250)));
@@ -225,14 +224,13 @@ export function createRPG({story,root,save,playerName,random=Math.random}){
       side.replaceChildren(h('h3',{text:'Skills'}),...Object.keys(SK).map(s=>{const{l,p}=S.skills[s],pc=Math.round(p*100);return h('div',{cls:'rpg-skill'},h('b',{text:SK[s]}),h('span',{text:l}),meter(SK[s],l+p,MAXSK,`Level ${l}, ${pc}% towards the next`))}),h('p',{cls:'dim',text:'Skills grow when you use them.'}));
       if(k)([...pane.querySelectorAll('button')].find(b=>b.dataset.k==k)||pane).focus({preventScroll:true})};
     paint();pane.focus({preventScroll:true});opened(was,'bag');return true}
-  function openIntro(){const was=open('look intro',story.title||'Kam Shing','');win.querySelector('.rpg-x').textContent='Begin';win.append(h('div',{cls:'rpg-body'},h('div',{cls:'rpg-main rpg-scroll rpg-log',tabindex:0,'aria-label':'Introduction'},(story.intro||[]).flatMap(t=>paras(safe(t,''))))));win.querySelector('.rpg-x').focus();opened(was,'intro');return true}
 
   function newGame(bgId){close();const b=(story.backgrounds||[]).find(x=>x.id==bgId)||story.backgrounds?.[0];S=fresh();S.started=true;
     batch(()=>{if(b){S.bg=b.id;S.money=b.money||0;for(const k in SK)S.skills[k].l=clamp(b.skills?.[k]??3,1,MAXSK);for(const[i,n]of Object.entries(b.items||{}))if(I(i))S.items[i]=n}
       if(story.start)safe(story.start);commit()});return true}
   function load(){const s=read();if(!s)return false;close();S=s;emit('change');return true}
   function reset(){close();S=fresh();try{save?.set(KEY,null)}catch{}emit('change')}
-  return{g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openIntro,close,isOpen:()=>!!win,
+  return{g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,close,isOpen:()=>!!win,
     npcActive:id=>!!N(id)&&pass(N(id)),objActive:id=>!!O(id)&&pass(O(id)),objective,quests,markers,setPlace(id){if(id!==place){place=id??null;emit('change')}},
     onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),toast:t=>toast(t)}
 }

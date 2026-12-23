@@ -1,0 +1,83 @@
+/* One loud thing: the strip of worn wall tile that caps every window. Meters are cut from the same tile. */
+.rpg-layer,.rpg-toasts{--ink:#f6ecdc;--pan:#241a22f2;--hi:#3fd6c4;--rust:#d9603a;--well:#17111a;--lamp:#ffd9a0;--soft:#c9b8b0;
+  font:500 19px/1.35 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ink)}
+.rpg-layer{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:24px;background:linear-gradient(#17111a00 45%,#17111a99)}
+.rpg-layer *,.rpg-toasts *{box-sizing:border-box}
+.rpg-layer [hidden],.rpg-layer[hidden]{display:none}
+.rpg-win{width:min(1020px,100%);height:min(410px,62vh);display:flex;flex-direction:column;background:var(--pan);box-shadow:0 14px 40px #0009;outline:none;padding-top:12px;position:relative}
+.rpg-win::before{content:"";position:absolute;inset:0 0 auto;height:12px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='12'%3E%3Cpath fill='%2317111a' d='M0 0h84v12H0z'/%3E%3Cpath fill='%23548d82' d='M1 1h10v10H1zM25 1h10v10H25zM49 1h10v7l-3 3h-7zM73 1h10v10H73z'/%3E%3Cpath fill='%23d3c6a5' d='M13 1h10v10H13zM37 1h10v10H37zM61 1h10v10H61z'/%3E%3Cpath fill='%23b4553a' d='M18 2.5 21.500 6 18 9.500 14.500 6zM66 2.500 69.500 6 66 9.500 62.500 6z'/%3E%3Cpath fill='%23c9973f' d='M42 2.500 45.500 6 42 9.500 38.500 6z'/%3E%3C/svg%3E") 0 0/84px 12px}
+.rpg-win.journal,.rpg-win.bag{height:min(520px,72vh)}
+.rpg-win.look{width:min(620px,100%);height:auto;max-height:min(410px,62vh)}
+.rpg-win.enter{animation:rpg-up .18s ease-out}@keyframes rpg-up{from{transform:translateY(18px);opacity:0}}
+.rpg-layer h2,.rpg-layer h3,.rpg-layer p{margin:0}
+.rpg-layer button{font:inherit;color:inherit;background:#4a3440;border:0;border-radius:3px;min-height:44px;padding:4px 14px;cursor:pointer;text-align:left}
+.rpg-layer button:hover{background:#5d4250}
+.rpg-layer :focus-visible{outline:2px solid var(--hi);outline-offset:-2px}.rpg-win:focus-visible,.rpg-scroll:focus-visible{outline:none}.rpg-scroll:focus-visible{box-shadow:inset 3px 0 var(--hi)}
+.rpg-layer button:disabled{cursor:default}
+.rpg-layer button[aria-disabled]{background:none;color:var(--soft);cursor:not-allowed}
+.rpg-scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6b4d5d transparent;overscroll-behavior:contain;min-height:0}
+
+.rpg-head{display:flex;align-items:center;gap:18px;padding:10px 12px 8px 22px;flex:none}
+.rpg-who{flex:1;min-width:0;display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
+.rpg-who h2{font-size:30px;line-height:1.05;font-weight:700}.rpg-who span{color:var(--lamp)}
+.rpg-extra{display:flex;gap:6px;align-items:center}
+.rpg-like{display:flex;align-items:center;gap:10px}
+.rpg-layer .rpg-tab{background:none}.rpg-layer .rpg-tab[aria-pressed=true]{background:var(--hi);color:#132321}
+.rpg-tiles{display:inline-flex;gap:2px;padding:2px;background:#0f0a11}
+.rpg-tiles i{width:11px;height:13px;background:linear-gradient(90deg,#5fb3a4 var(--f),#3b2c37 var(--f))}
+
+.rpg-body{flex:1;min-height:0;display:flex}
+.rpg-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.rpg-main.rpg-scroll{display:block;padding:4px 22px 20px}
+.rpg-side{width:270px;flex:none;background:var(--well);padding:8px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6b4d5d transparent}
+.journal .rpg-side,.bag .rpg-side{padding:14px 18px}
+.rpg-log{flex:1;padding:2px 22px 10px;position:relative}
+.rpg-line{max-width:64ch;color:var(--soft);padding-bottom:12px}.rpg-line.now{color:var(--ink)}
+.rpg-line p+p{margin-top:6px}.rpg-line .said{color:#46a89c;font-weight:600}.rpg-line.now .said{color:var(--hi)}
+.rpg-check{font-weight:600}.rpg-check.ok{color:var(--lamp)}.rpg-check.no{color:#f58c68}
+.rpg-replies{flex:none;padding:4px 12px 14px;max-height:62%;overflow-y:auto;scrollbar-width:thin}
+.rpg-replies button,.rpg-topics button{display:flex;width:100%;gap:10px;align-items:baseline;background:none;padding:9px 10px}
+.rpg-replies button:hover,.rpg-topics button:hover{background:#4a3440}
+.rpg-replies b,.rpg-topics b{color:var(--hi);width:12px;flex:none;font-weight:600}
+.rpg-replies span,.rpg-topics span{flex:1}.rpg-replies em{font-style:normal;color:var(--lamp);white-space:nowrap}
+.rpg-replies button:disabled,.rpg-replies button:disabled em{color:var(--soft);background:none}
+.rpg-topics .asked span{color:var(--soft)}.rpg-topics .deal{margin-top:12px}
+.rpg-topics button:disabled{opacity:.5;background:none}
+
+.rpg-till{display:flex;align-items:center;gap:16px;padding:0 12px 6px 22px;flex:none}.rpg-till .rpg-note{flex:1}
+.rpg-till strong{color:var(--lamp);font-size:21px;white-space:nowrap}.trading .rpg-side{display:none}
+.rpg-shop{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0 32px;padding:0 12px 14px 22px;align-content:start}
+.rpg-shop h3{position:sticky;top:0;background:#241a22;padding:4px 0;z-index:1}
+.rpg-layer h3{font-size:22px;line-height:1.15;font-weight:600}
+.rpg-ware{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:7px 0}
+.rpg-ware>div{min-width:0}.rpg-ware b{font-weight:600}.rpg-ware p,.rpg-layer .dim{color:var(--soft);font-size:18px;line-height:1.25}
+.rpg-ware button{flex:none;min-width:84px;text-align:center}
+.rpg-note{color:var(--lamp)}.bag .rpg-note:not(:empty){padding:4px 0 10px;max-width:64ch}
+
+.rpg-quest{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;padding:4px 0 18px}
+.rpg-quest>div{grid-column:1/-1;max-width:68ch}.rpg-quest button[aria-pressed=true]{background:var(--hi);color:#132321}
+.rpg-quest .spot{color:var(--hi)}
+.rpg-layer .past{display:flex;gap:12px;color:var(--soft);font-size:18px;margin-top:6px}.past b{flex:none;font-weight:600}
+.rpg-side h3{margin-bottom:8px}.rpg-side summary{min-height:44px;padding:9px 0;cursor:pointer}.rpg-side details .past{margin:0 0 8px}
+.rpg-skill{display:grid;grid-template-columns:1fr auto;gap:3px;padding-bottom:12px}.rpg-skill b{font-weight:600}.rpg-skill span:not(.rpg-tiles){color:var(--lamp)}
+.rpg-skill .rpg-tiles{grid-column:1/-1}.rpg-skill i{flex:1}
+
+.rpg-toasts{position:fixed;z-index:21;top:var(--rpg-toast-top,76px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+.rpg-layer:not([hidden])+.rpg-toasts{top:14px}
+.rpg-toast{background:#241a22f2;padding:7px 16px;text-align:center}
+.rpg-toast.quest{background:#d3c6a5;color:#241a22;font-weight:600}.rpg-toast.skill{color:var(--hi)}
+
+@media(max-width:760px){
+  .rpg-layer{padding:0}
+  .rpg-win,.rpg-win.look{width:100%;padding-bottom:env(safe-area-inset-bottom)}.rpg-win{height:62vh}.rpg-win.journal,.rpg-win.bag{height:74vh}.rpg-win.look{max-height:62vh}
+  .rpg-head{padding:8px 8px 6px 16px;gap:8px;flex-wrap:wrap}.rpg-who h2{font-size:26px}
+  .talk .rpg-extra{order:3;width:100%}.talk .rpg-who{flex-basis:0}.rpg-layer .rpg-tab{padding:4px 10px}.journal .rpg-who span{display:none}
+  .rpg-body{flex-direction:column}.rpg-log{padding:2px 16px 8px}.rpg-main.rpg-scroll{padding:4px 16px 16px}
+  .rpg-side{width:auto}.rpg-topics{max-height:46%;display:grid;grid-template-columns:1fr 1fr;align-content:start;padding:6px}.rpg-topics .deal{margin-top:0}
+  .asking .rpg-topics{display:none}.rpg-replies{padding:4px 6px 10px}
+  .journal .rpg-body,.bag .rpg-body{overflow-y:auto}.journal .rpg-body>*,.bag .rpg-body>*{overflow:visible;flex:none}.journal .rpg-body>.rpg-side,.bag .rpg-body>.rpg-side{flex:1 0 auto}.journal .rpg-side,.bag .rpg-side{padding:12px 16px 20px}
+  .rpg-shop{grid-template-columns:1fr;padding:0 8px 12px 16px;gap:14px}.rpg-till{padding:0 8px 6px 16px;flex-wrap:wrap;gap:2px 12px}.rpg-till .rpg-note{order:3;flex-basis:100%}.rpg-till button{margin-left:auto}
+}
+@media(max-height:560px){.rpg-layer{padding:0 8px}.rpg-win,.rpg-win.journal,.rpg-win.bag{height:80vh}.rpg-win.look{max-height:80vh;height:auto}}
+@media(prefers-reduced-motion:reduce){.rpg-win.enter{animation:none}}
