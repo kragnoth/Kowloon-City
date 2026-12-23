@@ -1,0 +1,542 @@
+{
+ "version": 1,
+ "about": "Proposal. Look up the block for the current hour when a resident is about to be seen; do not simulate off screen. A block runs from \"from\" up to \"to\", and wraps past midnight when to < from.",
+ "clock": {
+  "realSecondsPerGameMinute": 1,
+  "pausesInMenus": true,
+  "pumpHours": [
+   [
+    4,
+    6
+   ],
+   [
+    12,
+    14
+   ]
+  ],
+  "startHour": 17
+ },
+ "rules": {
+  "offsetMinutes": "shift each resident by seeded -25..25 so nobody moves in step; pump hours, classes and shop hours stay exact",
+  "flat": "the resident's own flat; asleep means the door is shut and nobody answers",
+  "away": "not in the city; do not draw",
+  "at": "a named place id from SPEC.md; without it pick any place of that kind near home",
+  "missingPlace": "if no free spot of that kind is loaded, use the corridor outside the flat",
+  "poses": "stand, walk, sit, talk are the poses we have; show sleepers as absent until there is a lying pose",
+  "talk": "pose talk needs a second resident within 1.5 m, otherwise use stand",
+  "quests": "the tracked quest may pin a named person to a place; this file is for unnamed residents"
+ },
+ "variation": {
+  "restDay": "on (day + seed) % 7 == 0 replace work blocks between 9 and 17 with tea house, roof or square",
+  "lowWater": "carrier, cook, keeper and dentist gain the water topic all day; two more people queue from 4 and 12",
+  "highLoad": "electrician stands in the lobby from 18 to 21; metalworker's 19 o'clock block becomes tea house",
+  "rain": "roof blocks become corridor, except the pump keeper"
+ },
+ "topics": {
+  "water": {
+   "about": "the taps, the tanks and who has none",
+   "canCarryLead": true,
+   "sampleLines": [
+    "Noon and four. If you want a bath, plan it like a wedding.",
+    "That's for floors. The drinking can has the red string."
+   ]
+  },
+  "pump": {
+   "about": "the well pump and its hours",
+   "canCarryLead": true,
+   "sampleLines": [
+    "She starts on the second kick. Everything here does.",
+    "Move the hours by ten minutes and I hear about it for a month."
+   ]
+  },
+  "power": {
+   "about": "fuses, flicker and the evening load",
+   "canCarryLead": true,
+   "sampleLines": [
+    "Seven o'clock, everyone cooks. That's when the lamps go thoughtful.",
+    "One kettle too many, and it's candles to the fourth floor."
+   ]
+  },
+  "stairs": {
+   "about": "steps, landings and what gets carried",
+   "canCarryLead": true,
+   "sampleLines": [
+    "I know every stair here. We're not all on good terms.",
+    "Fourth step's short. It was the end of the wood."
+   ]
+  },
+  "doors": {
+   "about": "who is in, who is out, how to find them",
+   "canCarryLead": true,
+   "sampleLines": [
+    "Two knocks is a friend. Three is the rent.",
+    "Ask for a number and you'll be lost. Ask for the smell of glue."
+   ]
+  },
+  "letters": {
+   "about": "post, and news from outside",
+   "canCarryLead": true,
+   "sampleLines": [
+    "No number on it. It says \"the one who sings\". We've got two."
+   ]
+  },
+  "news": {
+   "about": "rumours; draw from story.rumours first",
+   "canCarryLead": true,
+   "sampleLines": [
+    "I shouldn't say. Sit down, it's quite long."
+   ]
+  },
+  "food": {
+   "about": "meals, prices, whose cooking it is",
+   "canCarryLead": false,
+   "sampleLines": [
+    "If it's ginger, that's the third floor. If it's burning, that's me."
+   ]
+  },
+  "money": {
+   "about": "dues, debts and piecework",
+   "canCarryLead": true,
+   "sampleLines": [
+    "I'm owed eleven dollars, and I've already spent it twice."
+   ]
+  },
+  "family": {
+   "about": "home life; warmer when liked",
+   "canCarryLead": false,
+   "sampleLines": [
+    "Six of us, one table. We eat in two sittings, like a ship."
+   ]
+  },
+  "children": {
+   "about": "pupils and games",
+   "canCarryLead": false,
+   "sampleLines": [
+    "Quiet means they're reading, or they're on the roof. It isn't reading."
+   ]
+  },
+  "school": {
+   "about": "lessons on the stairs",
+   "canCarryLead": false,
+   "sampleLines": [
+    "Today was fractions. We used a cake. It didn't last."
+   ]
+  },
+  "roofs": {
+   "about": "air, washing, birds, planks",
+   "canCarryLead": true,
+   "sampleLines": [
+    "Up there you remember that weather happens to people."
+   ]
+  },
+  "planes": {
+   "about": "the jets overhead",
+   "canCarryLead": false,
+   "sampleLines": [
+    "Wait for it. Wait. There. What were you saying?"
+   ]
+  },
+  "noise": {
+   "about": "machines, radios, thin walls",
+   "canCarryLead": true,
+   "sampleLines": [
+    "I sleep through the lathe. It's when it stops that I sit up."
+   ]
+  },
+  "weather": {
+   "about": "rain, heat, damp",
+   "canCarryLead": false,
+   "sampleLines": [
+    "It's raining outside as well, they tell me."
+   ]
+  },
+  "cloth": {
+   "about": "hems, collars, piecework",
+   "canCarryLead": false,
+   "sampleLines": [
+    "A straight seam is a kind of manners."
+   ]
+  },
+  "trade": {
+   "about": "stock, orders, suppliers",
+   "canCarryLead": true,
+   "sampleLines": [
+    "I've got every size of screw but yours."
+   ]
+  },
+  "found": {
+   "about": "lost and thrown-out things",
+   "canCarryLead": true,
+   "sampleLines": [
+    "One left shoe a week. Somebody's doing it on purpose."
+   ]
+  },
+  "health": {
+   "about": "aches, remedies, who needs a visit",
+   "canCarryLead": true,
+   "sampleLines": [
+    "She says it's nothing. It's been nothing since March."
+   ]
+  },
+  "fortune": {
+   "about": "worries, dressed as fate",
+   "canCarryLead": false,
+   "sampleLines": [
+    "The sticks say be patient. They always say it. They're sticks."
+   ]
+  }
+ },
+ "jobs": {
+  "Water carrier": {
+   "mainTopics": [
+    "stairs",
+    "water",
+    "news"
+   ],
+   "blocks": [
+    {"from": 5, "to": 6, "place": "square", "pose": "stand", "doing": "queues at the standpipe with cans", "topics": [ "water", "news" ]},
+    {"from": 6, "to": 9, "place": "corridor", "pose": "walk", "doing": "carries cans up, floor by floor", "topics": [ "water", "stairs" ]},
+    {"from": 9, "to": 10, "place": "tea house", "pose": "sit", "doing": "first tea of the day", "topics": [ "news", "food" ]},
+    {"from": 10, "to": 12, "place": "corridor", "pose": "walk", "doing": "second round, for the slow payers", "topics": [ "stairs", "money" ]},
+    {"from": 12, "to": 14, "place": "alley", "pose": "stand", "doing": "fills well-water cans while the pump runs", "topics": [ "water", "pump" ], "at": "passage"},
+    {"from": 14, "to": 16, "place": "flat", "pose": "sit", "doing": "rests with feet in a basin", "topics": [ "family" ]},
+    {"from": 16, "to": 19, "place": "corridor", "pose": "walk", "doing": "evening round", "topics": [ "water", "stairs" ]},
+    {"from": 19, "to": 21, "place": "square", "pose": "talk", "doing": "collects the week's money", "topics": [ "money", "news" ], "at": "square"},
+    {"from": 21, "to": 5, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Pump keeper": {
+   "mainTopics": [
+    "pump",
+    "water"
+   ],
+   "blocks": [
+    {"from": 0, "to": 4, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 4, "to": 6, "place": "alley", "pose": "stand", "doing": "opens the pump for the early water", "topics": [ "pump", "water" ], "at": "passage"},
+    {"from": 6, "to": 8, "place": "roof", "pose": "walk", "doing": "checks the tanks with a stick", "topics": [ "water", "roofs" ]},
+    {"from": 8, "to": 10, "place": "tea house", "pose": "sit", "doing": "breakfast and complaints", "topics": [ "news", "money" ]},
+    {"from": 10, "to": 12, "place": "lobby", "pose": "talk", "doing": "chalks today's hours on the wall", "topics": [ "pump", "water" ]},
+    {"from": 12, "to": 14, "place": "alley", "pose": "stand", "doing": "runs the noon pump", "topics": [ "pump", "water" ], "at": "passage"},
+    {"from": 14, "to": 16, "place": "workshop", "pose": "talk", "doing": "begs for a spare part", "topics": [ "pump", "trade" ]},
+    {"from": 16, "to": 18, "place": "roof", "pose": "walk", "doing": "mends a leaking joint", "topics": [ "water", "roofs" ]},
+    {"from": 18, "to": 20, "place": "square", "pose": "talk", "doing": "explains the hours again", "topics": [ "pump", "news" ], "at": "square"},
+    {"from": 20, "to": 24, "place": "flat", "pose": "sit", "doing": "supper, then bed", "topics": [ "family" ]}
+   ]
+  },
+  "Rubbish collector": {
+   "mainTopics": [
+    "found",
+    "stairs"
+   ],
+   "blocks": [
+    {"from": 4, "to": 7, "place": "corridor", "pose": "walk", "doing": "clears the landings from the top down", "topics": [ "found", "stairs" ]},
+    {"from": 7, "to": 9, "place": "alley", "pose": "walk", "doing": "wheels the barrow out", "topics": [ "found", "weather" ]},
+    {"from": 9, "to": 11, "place": "tea house", "pose": "sit", "doing": "breakfast, by the door", "topics": [ "news", "food" ]},
+    {"from": 11, "to": 15, "place": "flat", "pose": "sit", "doing": "sleeps through the noise", "topics": [], "asleep": true},
+    {"from": 15, "to": 18, "place": "roof", "pose": "stand", "doing": "sorts what is worth keeping", "topics": [ "found", "roofs" ]},
+    {"from": 18, "to": 20, "place": "square", "pose": "talk", "doing": "sells a mended thing or two", "topics": [ "found", "money" ], "at": "square"},
+    {"from": 20, "to": 4, "place": "flat", "pose": "sit", "doing": "supper and bed", "topics": [ "family" ]}
+   ]
+  },
+  "Rent collector": {
+   "mainTopics": [
+    "money",
+    "doors"
+   ],
+   "blocks": [
+    {"from": 0, "to": 8, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 8, "to": 9, "place": "tea house", "pose": "sit", "doing": "goes over the book", "topics": [ "money", "news" ]},
+    {"from": 9, "to": 12, "place": "corridor", "pose": "walk", "doing": "knocks, waits, knocks", "topics": [ "money", "doors" ]},
+    {"from": 12, "to": 13, "place": "square", "pose": "sit", "doing": "noodles, alone", "topics": [ "food" ], "at": "square"},
+    {"from": 13, "to": 17, "place": "corridor", "pose": "walk", "doing": "tries the same doors", "topics": [ "doors", "stairs" ]},
+    {"from": 17, "to": 20, "place": "lobby", "pose": "stand", "doing": "waits where people must pass", "topics": [ "money", "news" ]},
+    {"from": 20, "to": 24, "place": "flat", "pose": "sit", "doing": "counts it twice", "topics": [ "family", "money" ]}
+   ]
+  },
+  "Schoolteacher": {
+   "mainTopics": [
+    "school",
+    "children"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 8, "place": "corridor", "pose": "walk", "doing": "gathers pupils on the way down", "topics": [ "children", "stairs" ]},
+    {"from": 8, "to": 12, "place": "lobby", "pose": "talk", "doing": "morning class", "topics": [ "school", "children" ]},
+    {"from": 12, "to": 14, "place": "tea house", "pose": "sit", "doing": "marks work over tea", "topics": [ "school", "food" ]},
+    {"from": 14, "to": 17, "place": "lobby", "pose": "talk", "doing": "afternoon class", "topics": [ "school", "children" ]},
+    {"from": 17, "to": 19, "place": "roof", "pose": "stand", "doing": "finds the missing homework", "topics": [ "children", "roofs" ]},
+    {"from": 19, "to": 21, "place": "lobby", "pose": "talk", "doing": "reading class for grown-ups", "topics": [ "school", "news" ]},
+    {"from": 21, "to": 24, "place": "flat", "pose": "sit", "doing": "marks, then sleeps", "topics": [ "family" ]}
+   ]
+  },
+  "Electrician": {
+   "mainTopics": [
+    "power",
+    "stairs"
+   ],
+   "blocks": [
+    {"from": 0, "to": 8, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 8, "to": 10, "place": "lobby", "pose": "stand", "doing": "reads the fuse board like a newspaper", "topics": [ "power", "news" ]},
+    {"from": 10, "to": 13, "place": "corridor", "pose": "walk", "doing": "follows one wire a long way", "topics": [ "power", "stairs" ]},
+    {"from": 13, "to": 14, "place": "square", "pose": "sit", "doing": "late lunch", "topics": [ "food", "news" ], "at": "square"},
+    {"from": 14, "to": 18, "place": "workshop", "pose": "stand", "doing": "fits a bigger fuse and a warning", "topics": [ "power", "trade" ]},
+    {"from": 18, "to": 21, "place": "corridor", "pose": "stand", "doing": "stands by for the evening flicker", "topics": [ "power", "noise" ]},
+    {"from": 21, "to": 22, "place": "roof", "pose": "stand", "doing": "frees an aerial", "topics": [ "roofs", "power" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Postal worker": {
+   "mainTopics": [
+    "doors",
+    "stairs",
+    "letters"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 8, "place": "square", "pose": "stand", "doing": "sorts the bag", "topics": [ "letters", "weather" ], "at": "square"},
+    {"from": 8, "to": 10, "place": "lobby", "pose": "stand", "doing": "fills the letterboxes", "topics": [ "letters", "doors" ]},
+    {"from": 10, "to": 12, "place": "corridor", "pose": "walk", "doing": "brings the ones with bad addresses", "topics": [ "doors", "stairs" ]},
+    {"from": 12, "to": 13, "place": "roof", "pose": "walk", "doing": "crosses by the planks", "topics": [ "roofs", "letters" ]},
+    {"from": 13, "to": 14, "place": "tea house", "pose": "sit", "doing": "lunch, and is told things", "topics": [ "news", "food" ]},
+    {"from": 14, "to": 17, "place": "corridor", "pose": "walk", "doing": "second delivery", "topics": [ "letters", "doors" ]},
+    {"from": 17, "to": 19, "place": "lobby", "pose": "talk", "doing": "reads a letter out for a neighbour", "topics": [ "letters", "family" ]},
+    {"from": 19, "to": 24, "place": "flat", "pose": "sit", "doing": "feet up", "topics": [ "family" ]}
+   ]
+  },
+  "Seamstress": {
+   "mainTopics": [
+    "cloth",
+    "noise"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 8, "place": "corridor", "pose": "stand", "doing": "hangs the washing", "topics": [ "weather", "family" ]},
+    {"from": 8, "to": 12, "place": "flat", "pose": "sit", "doing": "piecework by the window", "topics": [ "cloth", "money" ]},
+    {"from": 12, "to": 13, "place": "lobby", "pose": "talk", "doing": "hands finished work to the porter", "topics": [ "cloth", "money" ]},
+    {"from": 13, "to": 17, "place": "flat", "pose": "sit", "doing": "more piecework", "topics": [ "cloth", "noise" ]},
+    {"from": 17, "to": 19, "place": "square", "pose": "walk", "doing": "buys supper", "topics": [ "food", "news" ], "at": "square"},
+    {"from": 19, "to": 23, "place": "flat", "pose": "sit", "doing": "one more dozen", "topics": [ "cloth", "power" ]},
+    {"from": 23, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Porter": {
+   "mainTopics": [
+    "stairs",
+    "doors"
+   ],
+   "blocks": [
+    {"from": 0, "to": 6, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 6, "to": 7, "place": "square", "pose": "stand", "doing": "waits for the first load", "topics": [ "weather", "money" ], "at": "square"},
+    {"from": 7, "to": 11, "place": "corridor", "pose": "walk", "doing": "carries stock up", "topics": [ "stairs", "doors" ]},
+    {"from": 11, "to": 12, "place": "tea house", "pose": "sit", "doing": "eats for two", "topics": [ "food", "news" ]},
+    {"from": 12, "to": 16, "place": "alley", "pose": "walk", "doing": "brings crates through", "topics": [ "stairs", "trade" ]},
+    {"from": 16, "to": 19, "place": "corridor", "pose": "walk", "doing": "moves somebody's wardrobe", "topics": [ "stairs", "family" ]},
+    {"from": 19, "to": 21, "place": "square", "pose": "sit", "doing": "rests on the trolley", "topics": [ "news", "money" ], "at": "square"},
+    {"from": 21, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Fortune teller": {
+   "mainTopics": [
+    "fortune",
+    "news"
+   ],
+   "blocks": [
+    {"from": 0, "to": 10, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 10, "to": 13, "place": "alley", "pose": "sit", "doing": "sets out sticks and a lamp", "topics": [ "fortune", "weather" ]},
+    {"from": 13, "to": 14, "place": "tea house", "pose": "sit", "doing": "lunch, listening hard", "topics": [ "news", "food" ]},
+    {"from": 14, "to": 19, "place": "square", "pose": "sit", "doing": "the good hours", "topics": [ "fortune", "money" ], "at": "square"},
+    {"from": 19, "to": 22, "place": "alley", "pose": "sit", "doing": "answers people's worries", "topics": [ "fortune", "family" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Night watchman": {
+   "mainTopics": [
+    "noise",
+    "doors"
+   ],
+   "blocks": [
+    {"from": 0, "to": 3, "place": "lobby", "pose": "sit", "doing": "on the chair by the street door", "topics": [ "noise", "doors" ]},
+    {"from": 3, "to": 4, "place": "corridor", "pose": "walk", "doing": "walks the floors with a torch", "topics": [ "noise", "power" ]},
+    {"from": 4, "to": 7, "place": "lobby", "pose": "sit", "doing": "back on the chair", "topics": [ "doors", "weather" ]},
+    {"from": 7, "to": 8, "place": "tea house", "pose": "sit", "doing": "breakfast, the end of the day", "topics": [ "food", "news" ]},
+    {"from": 8, "to": 16, "place": "flat", "pose": "sit", "doing": "asleep with the shutters closed", "topics": [], "asleep": true},
+    {"from": 16, "to": 18, "place": "roof", "pose": "stand", "doing": "air, and a look at the sky", "topics": [ "roofs", "weather" ]},
+    {"from": 18, "to": 20, "place": "square", "pose": "walk", "doing": "buys something for the night", "topics": [ "food", "news" ], "at": "square"},
+    {"from": 20, "to": 24, "place": "lobby", "pose": "stand", "doing": "greets everybody home", "topics": [ "doors", "news" ]}
+   ]
+  },
+  "Student": {
+   "mainTopics": [
+    "school",
+    "roofs"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 8, "place": "corridor", "pose": "walk", "doing": "late already", "topics": [ "school", "stairs" ]},
+    {"from": 8, "to": 12, "place": "lobby", "pose": "sit", "doing": "in class", "topics": [ "school" ]},
+    {"from": 12, "to": 14, "place": "square", "pose": "stand", "doing": "noodles, standing up", "topics": [ "food", "children" ], "at": "square"},
+    {"from": 14, "to": 16, "place": "lobby", "pose": "sit", "doing": "in class", "topics": [ "school" ]},
+    {"from": 16, "to": 17, "place": "roof", "pose": "walk", "doing": "kites and noise", "topics": [ "roofs", "planes" ]},
+    {"from": 17, "to": 19, "place": "roof", "pose": "sit", "doing": "homework in the last light", "topics": [ "school", "planes" ]},
+    {"from": 19, "to": 22, "place": "flat", "pose": "sit", "doing": "supper, then the stair lamp for algebra", "topics": [ "family", "school" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Cook": {
+   "mainTopics": [
+    "food",
+    "water"
+   ],
+   "blocks": [
+    {"from": 0, "to": 5, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 5, "to": 6, "place": "square", "pose": "walk", "doing": "first at the vegetables", "topics": [ "food", "weather" ], "at": "square"},
+    {"from": 6, "to": 11, "place": "tea house", "pose": "stand", "doing": "chops", "topics": [ "food", "noise" ]},
+    {"from": 11, "to": 14, "place": "tea house", "pose": "stand", "doing": "the rush", "topics": [ "food" ]},
+    {"from": 14, "to": 16, "place": "alley", "pose": "sit", "doing": "sits on a crate, does nothing", "topics": [ "news", "weather" ]},
+    {"from": 16, "to": 21, "place": "tea house", "pose": "stand", "doing": "second rush", "topics": [ "food", "water" ]},
+    {"from": 21, "to": 22, "place": "corridor", "pose": "walk", "doing": "carries leftovers to two neighbours", "topics": [ "food", "family" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Locksmith": {
+   "mainTopics": [
+    "doors",
+    "found"
+   ],
+   "blocks": [
+    {"from": 0, "to": 9, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 9, "to": 12, "place": "workshop", "pose": "stand", "doing": "cuts keys", "topics": [ "doors", "trade" ]},
+    {"from": 12, "to": 13, "place": "tea house", "pose": "sit", "doing": "lunch", "topics": [ "news", "food" ]},
+    {"from": 13, "to": 16, "place": "corridor", "pose": "stand", "doing": "frees a jammed door", "topics": [ "doors", "stairs" ]},
+    {"from": 16, "to": 19, "place": "workshop", "pose": "stand", "doing": "oils a lock nobody has the key to", "topics": [ "doors", "found" ]},
+    {"from": 19, "to": 21, "place": "square", "pose": "talk", "doing": "tries a key for somebody", "topics": [ "doors", "news" ], "at": "square"},
+    {"from": 21, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Nurse": {
+   "mainTopics": [
+    "health",
+    "family"
+   ],
+   "blocks": [
+    {"from": 0, "to": 1, "place": "alley", "pose": "walk", "doing": "leaves for the hospital night shift", "topics": [ "health", "weather" ]},
+    {"from": 1, "to": 7, "place": "away", "pose": null, "doing": "at the hospital, outside the city", "topics": []},
+    {"from": 7, "to": 9, "place": "corridor", "pose": "walk", "doing": "calls in on three old neighbours", "topics": [ "health", "stairs" ]},
+    {"from": 9, "to": 10, "place": "square", "pose": "sit", "doing": "noodles for breakfast", "topics": [ "food", "news" ], "at": "square"},
+    {"from": 10, "to": 17, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 17, "to": 20, "place": "clinic", "pose": "stand", "doing": "lends a hand", "topics": [ "health", "children" ]},
+    {"from": 20, "to": 23, "place": "flat", "pose": "sit", "doing": "supper with family", "topics": [ "family" ]},
+    {"from": 23, "to": 24, "place": "lobby", "pose": "stand", "doing": "buttons a coat and checks the time", "topics": [ "doors", "health" ]}
+   ]
+  },
+  "Tea house keeper": {
+   "mainTopics": [
+    "food",
+    "news",
+    "water"
+   ],
+   "blocks": [
+    {"from": 0, "to": 4, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 4, "to": 6, "place": "tea house", "pose": "stand", "doing": "lights the boiler while there is pressure", "topics": [ "water", "food" ]},
+    {"from": 6, "to": 11, "place": "tea house", "pose": "stand", "doing": "early trade: porters and carriers", "topics": [ "news", "food" ]},
+    {"from": 11, "to": 14, "place": "tea house", "pose": "stand", "doing": "the rush", "topics": [ "food" ]},
+    {"from": 14, "to": 16, "place": "tea house", "pose": "sit", "doing": "sits with one regular", "topics": [ "news", "family" ]},
+    {"from": 16, "to": 21, "place": "tea house", "pose": "stand", "doing": "evening trade", "topics": [ "food", "news" ]},
+    {"from": 21, "to": 22, "place": "tea house", "pose": "stand", "doing": "washes up in saved water", "topics": [ "water", "money" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Dentist": {
+   "mainTopics": [
+    "health",
+    "water"
+   ],
+   "blocks": [
+    {"from": 0, "to": 9, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 9, "to": 12, "place": "clinic", "pose": "stand", "doing": "morning patients", "topics": [ "health", "news" ]},
+    {"from": 12, "to": 14, "place": "clinic", "pose": "stand", "doing": "fills the barrel at pump time", "topics": [ "water", "health" ]},
+    {"from": 14, "to": 15, "place": "tea house", "pose": "sit", "doing": "chews on both sides, on principle", "topics": [ "food", "news" ]},
+    {"from": 15, "to": 19, "place": "clinic", "pose": "stand", "doing": "afternoon patients", "topics": [ "health", "money" ]},
+    {"from": 19, "to": 20, "place": "roof", "pose": "stand", "doing": "clears the head", "topics": [ "roofs", "planes" ]},
+    {"from": 20, "to": 22, "place": "clinic", "pose": "stand", "doing": "boils instruments for tomorrow", "topics": [ "water", "health" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Herbalist": {
+   "mainTopics": [
+    "health",
+    "weather"
+   ],
+   "blocks": [
+    {"from": 0, "to": 6, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 6, "to": 8, "place": "roof", "pose": "stand", "doing": "slow exercises", "topics": [ "weather", "roofs" ]},
+    {"from": 8, "to": 12, "place": "clinic", "pose": "sit", "doing": "weighs and wraps", "topics": [ "health", "trade" ]},
+    {"from": 12, "to": 14, "place": "tea house", "pose": "sit", "doing": "prescribes, unasked", "topics": [ "food", "health" ]},
+    {"from": 14, "to": 18, "place": "clinic", "pose": "sit", "doing": "afternoon patients, pay what you can", "topics": [ "health", "money" ]},
+    {"from": 18, "to": 20, "place": "corridor", "pose": "walk", "doing": "brings a parcel to someone who cannot climb", "topics": [ "health", "stairs" ]},
+    {"from": 20, "to": 24, "place": "flat", "pose": "sit", "doing": "reads, then sleeps", "topics": [ "family" ]}
+   ]
+  },
+  "Shopkeeper": {
+   "mainTopics": [
+    "trade",
+    "money"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 12, "place": "shop", "pose": "stand", "doing": "shutter up", "topics": [ "trade", "weather" ]},
+    {"from": 12, "to": 14, "place": "shop", "pose": "sit", "doing": "lunch behind the counter", "topics": [ "food", "news" ]},
+    {"from": 14, "to": 17, "place": "shop", "pose": "stand", "doing": "the slow hours", "topics": [ "trade", "money" ]},
+    {"from": 17, "to": 21, "place": "shop", "pose": "talk", "doing": "the busy hours", "topics": [ "trade", "news" ]},
+    {"from": 21, "to": 22, "place": "corridor", "pose": "walk", "doing": "brings soy sauce to the third floor", "topics": [ "stairs", "family" ]},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Metalworker": {
+   "mainTopics": [
+    "noise",
+    "power",
+    "trade"
+   ],
+   "blocks": [
+    {"from": 0, "to": 7, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 7, "to": 9, "place": "workshop", "pose": "stand", "doing": "quiet work: filing", "topics": [ "trade", "noise" ]},
+    {"from": 9, "to": 12, "place": "workshop", "pose": "stand", "doing": "loud work: cutting", "topics": [ "noise", "power" ]},
+    {"from": 12, "to": 13, "place": "square", "pose": "sit", "doing": "lunch out of the dust", "topics": [ "food", "news" ], "at": "square"},
+    {"from": 13, "to": 18, "place": "workshop", "pose": "stand", "doing": "loud work: cutting", "topics": [ "noise", "power" ]},
+    {"from": 18, "to": 19, "place": "roof", "pose": "stand", "doing": "cools down", "topics": [ "roofs", "weather" ]},
+    {"from": 19, "to": 21, "place": "workshop", "pose": "stand", "doing": "one last order, softly", "topics": [ "trade", "noise" ]},
+    {"from": 21, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Tailor": {
+   "mainTopics": [
+    "cloth",
+    "trade"
+   ],
+   "blocks": [
+    {"from": 0, "to": 9, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 9, "to": 13, "place": "workshop", "pose": "stand", "doing": "measures and pins", "topics": [ "cloth", "trade" ]},
+    {"from": 13, "to": 14, "place": "tea house", "pose": "sit", "doing": "lunch, judging lapels", "topics": [ "food", "cloth" ]},
+    {"from": 14, "to": 18, "place": "workshop", "pose": "stand", "doing": "sews", "topics": [ "cloth", "power" ]},
+    {"from": 18, "to": 20, "place": "corridor", "pose": "talk", "doing": "a fitting on a customer's landing", "topics": [ "cloth", "stairs" ]},
+    {"from": 20, "to": 22, "place": "square", "pose": "talk", "doing": "collects what is owed", "topics": [ "money", "news" ], "at": "square"},
+    {"from": 22, "to": 24, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true}
+   ]
+  },
+  "Food cart owner": {
+   "mainTopics": [
+    "food",
+    "news"
+   ],
+   "blocks": [
+    {"from": 0, "to": 1, "place": "square", "pose": "stand", "doing": "last bowls for night workers", "topics": [ "food", "news" ], "at": "cart"},
+    {"from": 1, "to": 9, "place": "flat", "pose": "sit", "doing": "asleep", "topics": [], "asleep": true},
+    {"from": 9, "to": 11, "place": "alley", "pose": "walk", "doing": "fetches fish balls and bones", "topics": [ "food", "trade" ]},
+    {"from": 11, "to": 15, "place": "square", "pose": "stand", "doing": "the lunch trade", "topics": [ "food", "news" ], "at": "cart"},
+    {"from": 15, "to": 17, "place": "alley", "pose": "sit", "doing": "scrubs the pot", "topics": [ "water", "food" ]},
+    {"from": 17, "to": 24, "place": "square", "pose": "stand", "doing": "the long evening", "topics": [ "food", "news" ], "at": "cart"}
+   ]
+  }
+ }
+}

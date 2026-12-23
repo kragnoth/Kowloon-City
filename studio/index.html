@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kam Shing Studio</title>
+<meta name="claude:search" content="A pixel-art game studio in the style of game development tycoon games. Each desk is one worker on the game Kam Shing, showing what they are doing, how long they have been quiet, how far along they are and whether they want ideas. The viewer can click a worker and send an idea. Live status board and office mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffc93c;--ink:#1b2440;--navy:#1b2440;--paper:#fff6dd;--red:#e4432f;--teal:#0f8b8d}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b,.px{font-family:"Pixelify Sans","Courier New",monospace}h1{font-size:36px;line-height:1;margin:0}h2{font-size:24px;margin:0}
+button,textarea{font:inherit;color:inherit}button{min-height:44px;border:0;background:var(--navy);color:var(--paper);padding:0 18px;cursor:pointer;font-family:"Pixelify Sans",monospace;font-size:18px}button:hover{background:#2f3d6b}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;padding:18px max(16px,calc(50vw - 620px)) 14px}header div{font-size:16px}header .n{font:700 24px/1 "Pixelify Sans",monospace;display:block}#sync{margin-left:auto;text-align:right}
+#stage{position:relative;background:var(--navy);height:min(66vh,620px);min-height:330px}#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:pointer}
+#tags button{position:absolute;transform:translate(-50%,-100%);min-height:0;padding:3px 9px 4px;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.1;white-space:nowrap}#tags button small{display:block;font:500 13px/1.2 Figtree,sans-serif}#tags button.want{background:var(--red);color:#fff}
+@media(max-width:700px){#stage{height:360px}#tags button{font-size:14px;padding:2px 6px}#tags button small{display:none}h1{font-size:28px}#sync{margin-left:0;text-align:left}}
+</style>
+<header><h1>Kam Shing Studio</h1><div><span class="n" id="busy">0</span>at work</div><div><span class="n" id="ask">0</span>want ideas</div><div><span class="n" id="done">0</span>jobs shipped</div><div id="sync" role="status">Opening the office…</div></header>
+<section id="stage" aria-label="The studio floor"><canvas id="c"></canvas><div id="tags"></div></section>
+<style>
+main{padding:26px max(16px,calc(50vw - 620px)) 40px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:34px}
+.w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 0;border-top:3px solid var(--navy);cursor:pointer}.w h3{margin:0;font:700 21px/1.2 "Pixelify Sans",monospace}.w p{margin:0;grid-column:1}.w .t{grid-row:1/3;grid-column:2;text-align:right;font:700 20px/1.1 "Pixelify Sans",monospace}.w .t small{display:block;font:500 14px/1.3 Figtree,sans-serif}
+.bar{grid-column:1/-1;height:12px;background:#0002;margin-top:8px}.bar i{display:block;height:100%;background:var(--teal);width:0;transition:width .6s}.w .q{grid-column:1/-1;background:var(--red);color:#fff;padding:8px 12px;margin-top:9px}.w[aria-current=true]{box-shadow:-8px 0 0 var(--red)}
+form{background:var(--navy);color:var(--paper);padding:20px}form label{display:block;margin:6px 0 8px}textarea{width:100%;min-height:110px;background:var(--paper);color:var(--ink);border:0;padding:12px;font-size:17px;resize:vertical}form button{background:var(--red);width:100%;margin-top:10px}form button:hover{background:#ff5b45}
+#ideas p,#log p{margin:0;padding:9px 0;border-top:2px solid #1b244033}#ideas small,#log small{display:block;opacity:.8;font-size:14px}aside h2{margin:26px 0 8px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:24px}}
+</style>
+<main><section><h2>On the floor</h2><div id="list"></div></section>
+<aside><form id="f"><h2 id="to">Shout an idea</h2><label for="t" id="hint">Pick someone, or tell the whole studio.</label><textarea id="t" maxlength="600"></textarea><button>Send it over</button><div id="fs" role="status" style="margin-top:8px"></div></form>
+<h2>Your ideas</h2><div id="ideas"><p>Nothing sent yet.</p></div><h2>Shipped</h2><div id="log"></div></aside></main>
+<script type="module">
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,{sin,cos,floor,min,max,abs,PI}=Math;
+let A=[],sel=null,db=null,last=0;
+/* ---------- pixel office ---------- */
+const cv=$('c'),x=cv.getContext('2d');let S=2,ox=0,oy=0,W=0,H=0;
+const TW=22,TH=11,iso=(a,b,z=0)=>[floor(ox+(a-b)*TW),floor(oy+(a+b)*TH-z)];
+const poly=(c,...p)=>{x.fillStyle=c;x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.fill()};
+const sh=(h,k)=>'#'+[1,3,5].map(i=>max(0,min(255,floor(parseInt(h.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
+const box=(a,b,z,w,d,h,c,t)=>{poly(sh(c,.62),iso(a,b+d,z),iso(a+w,b+d,z),iso(a+w,b+d,z+h),iso(a,b+d,z+h));poly(sh(c,.8),iso(a+w,b,z),iso(a+w,b+d,z),iso(a+w,b+d,z+h),iso(a+w,b,z+h));poly(t||c,iso(a,b,z+h),iso(a+w,b,z+h),iso(a+w,b+d,z+h),iso(a,b+d,z+h))};
+const px=(c,X,Y,w=1,h=1)=>{x.fillStyle=c;x.fillRect(floor(X),floor(Y),w,h)};
+const RX=13,RY=10,DESK=[[1.4,1.5],[4.4,1.5],[7.4,1.5],[10.4,1.5],[1.4,5.2],[4.4,5.2],[7.4,5.2],[10.4,5.2],[8.4,8.0]];
+const PROP={greebles(a,b,z){box(a,b,z,.18,.5,5,'#c7763b');box(a+.3,b+.1,z,.22,.22,9,'#7fa7a5');box(a+.32,b+.35,z,.2,.2,4,'#d8b04a')},nav(a,b,z){const[X,Y]=iso(a+.3,b+.3,z);px('#5a3b22',X-1,Y-3,3,3);px('#2f86a8',X-4,Y-11,9,8);px('#6fbf73',X-3,Y-10,3,3);px('#6fbf73',X+1,Y-7,3,3);px('#2f86a8',X-3,Y-12,7,10)&&0;px('#6fbf73',X-2,Y-10,3,3);px('#6fbf73',X+1,Y-7,2,3)},
+ faces(a,b,z){const[X,Y]=iso(a+.3,b+.3,z);px('#8a5a3c',X-3,Y-3,7,3);px('#e8c39e',X-3,Y-12,7,9);px('#1b2440',X-2,Y-9,2,1);px('#1b2440',X+1,Y-9,2,1);px('#b5533c',X-1,Y-6,3,1)},interact(a,b,z){box(a,b+.1,z,.5,.4,10,'#b5533c');box(a+.1,b+.5,z+1,.3,.12,5,'#d8b04a')},guru(a,b,z){['#e4432f','#0f8b8d','#ffc93c','#5a78b8'].forEach((c,i)=>box(a+(i%2)*.06,b,z+i*3,.5,.4,3,c,'#fff6dd'))},
+ engines(a,b,z){box(a,b,z,.55,.45,6,'#6d7486');for(let i=0;i<3;i++)box(a+.05+i*.17,b+.08,z+6,.11,.28,5,'#a9b1c4')},lead(a,b,z){box(a+.1,b+.1,z,.4,.3,7,'#30364a');const[X,Y]=iso(a+.5,b+.3,z+4);px('#9fd8e8',X,Y,3,3)}};
+function person(a,b,A_,t){const m=A_.mood||'flow',i=A_.ord||0,ty=calm?0:floor(t*9+i)%2,lean=m=='thinking'||m=='done'?.16:0,bob=calm?0:m=='flow'||m=='testing'?ty:floor(t*1.2+i)%2,skin=['#e8c39e','#c98f62','#f0d2b4','#a56a43'][i%4],hair=['#2b2024','#5e3423','#1b2440','#8f2f28','#c49a5c','#3b3b44','#e2ded4','#2b2024'][i%8],sh_=A_.hue||'#0f8b8d';
+  box(a+.42,b+1.32+lean,0,.7,.62,8,'#39405c');box(a+.42,b+1.86+lean,8,.7,.1,13,'#4a5376');
+  const[X,Y]=iso(a+.78,b+1.58+lean,10);px('#1b2440',X-5,Y-2,11,4);px(sh(sh_,.85),X-6,Y-13+bob,13,12);px(sh_,X-5,Y-13+bob,11,10);
+  if(m=='thinking'){px(skin,X+4,Y-15+bob,3,4);px(sh_,X+5,Y-11+bob,3,5)}else if(m=='done'){px(sh_,X-9,Y-15,4,3);px(sh_,X+6,Y-15,4,3);px(skin,X-8,Y-18,3,3);px(skin,X+6,Y-18,3,3)}else{px(sh_,X-8,Y-10+ty,3,7);px(sh_,X+6,Y-10+(1-ty),3,7);px(skin,X-8,Y-4+ty,3,2);px(skin,X+6,Y-4+(1-ty),3,2)}
+  const hy=Y-23+bob;px(skin,X-4,hy,9,10);px(hair,X-5,hy-3,11,5);px(hair,X-5,hy,2,i%2?9:4);px(hair,X+4,hy,2,i%2?9:4);if(i%3==0)px(hair,X-5,hy+6,11,3)&&0;return[X,hy-5]}
+const bubble=(X,Y,k,t)=>{const b=calm?0:floor(sin(t*3)*1.5);Y+=b;if(k=='idea'){px('#fff6dd',X-6,Y-19,13,15);px('#fff6dd',X-1,Y-4,3,3);px('#ffc93c',X-3,Y-17,7,7);px('#ffe89a',X-2,Y-16,2,3);px('#6d7486',X-1,Y-10,3,3);return}
+  if(k=='thinking'){px('#fff6dd',X-8,Y-14,17,10);px('#fff6dd',X-1,Y-3,3,2);for(let i=0;i<3;i++)px(calm||floor(t*2.4)%4>i?'#1b2440':'#c9c0a4',X-5+i*4,Y-10,2,2)}
+  else if(k=='stuck'){px('#e4432f',X-5,Y-17,11,13);px('#fff',X-1,Y-15,3,6);px('#fff',X-1,Y-8,3,2)}
+  else if(k=='done'){px('#6fbf73',X-6,Y-14,13,11);[[-3,-8],[-2,-7],[-1,-6],[0,-7],[1,-8],[2,-9],[3,-10]].forEach(q=>px('#fff',X+q[0],Y+q[1]-1,1,2))}
+  else if(k=='testing'){px('#fff6dd',X-8,Y-13,17,10);px('#1b2440',X-6,Y-9,5,1);px('#1b2440',X-4,Y-11,1,5);px('#e4432f',X+2,Y-9,2,2);px('#0f8b8d',X+5,Y-10,2,2)}};
+let spark=[];
+function draw(ms){const t=ms/1000;x.clearRect(0,0,W,H);x.fillStyle='#1b2440';x.fillRect(0,0,W,H);
+  // night city behind the windows
+  const wh=74;poly('#0f8b8d',iso(0,0),iso(RX,0),iso(RX,0,wh),iso(0,0,wh));poly('#0b6e74',iso(0,0),iso(0,RY),iso(0,RY,wh),iso(0,0,wh));
+  for(let i=0;i<4;i++){const a=.9+i*3.1;poly('#10162c',iso(a,0,26),iso(a+2.2,0,26),iso(a+2.2,0,62),iso(a,0,62));for(let k=0;k<13;k++){const u=a+.1+((k*37+i*17)%20)/10,z=28+((k*53+i*29)%30),on=(k*7+i*3+floor(t/3+k))%5;const[X,Y]=iso(u,0,z);px(['#ffc93c','#e4432f','#6fd6c8','#ff8fb0','#26305a'][on],X,Y,2,2)}poly('#fff6dd',iso(a,0,43),iso(a+2.2,0,43),iso(a+2.2,0,45),iso(a,0,45));poly('#fff6dd',iso(a+1.05,0,26),iso(a+1.15,0,26),iso(a+1.15,0,62),iso(a+1.05,0,62))}
+  for(let a=0;a<RX;a++)for(let b=0;b<RY;b++)poly((a+b)%2?'#d98f4e':'#cf8343',iso(a,b),iso(a+1,b),iso(a+1,b+1),iso(a,b+1));
+  poly('#a33a2c',iso(5.2,3.55),iso(8.6,3.55),iso(8.6,4.75),iso(5.2,4.75));poly('#c24a38',iso(5.35,3.7),iso(8.45,3.7),iso(8.45,4.6),iso(5.35,4.6));
+  // whiteboard with real progress
+  poly('#fff6dd',iso(0,1.2,22),iso(0,5.2,22),iso(0,5.2,60),iso(0,1.2,60));A.filter(a=>a.mood!='done').slice(0,6).forEach((a,i)=>{const z=54-i*5.4,w=3.5*(a.progress||0)/100;poly('#d8cfae',iso(0,1.45,z),iso(0,4.95,z),iso(0,4.95,z+2.6),iso(0,1.45,z+2.6));if(w>0)poly(a.hue||'#0f8b8d',iso(0,1.45,z),iso(0,1.45+w,z),iso(0,1.45+w,z+2.6),iso(0,1.45,z+2.6))});
+  // server rack, plant, arcade cabinet, cooler
+  box(.2,6.6,0,.9,1.1,40,'#30364a');for(let i=0;i<6;i++){const[X,Y]=iso(1.1,7.0+(i%2)*.3,8+i*5);px((floor(t*5)+i*3)%4?'#6fd6c8':'#ffc93c',X+1,Y,2,2)}
+  const D=[...A].sort((p,q)=>(p.ord||0)-(q.ord||0)).slice(0,9),heads=[];
+  D.forEach((a,i)=>{const[u,v]=DESK[i];if(i==4){const[X,Y]=iso(4.4,8.6);px('#8a5a3c',X-4,Y-7,9,7);px('#3f7f4b',X-8,Y-19,8,12);px('#569d5f',X,Y-23,8,15);px('#3f7f4b',X-3,Y-26,6,12)}
+    box(u,v,0,.12,1.1,13,'#6b4226');box(u+1.75,v,0,.12,1.1,13,'#6b4226');box(u-.05,v-.05,13,1.95,1.15,3,a.id==sel?'#ffc93c':'#e9b872');
+    box(u+.55,v+.08,16,.8,.5,3,'#c9c0a4');box(u+.5,v+.05,19,.9,.55,15,'#e6ddc0');const g=a.mood=='done'?'#26305a':(floor(t*2+i)%6?'#6fd6c8':'#8ff0e2');poly(sh(g,.9),iso(u+.58,v+.6,21),iso(u+1.32,v+.6,21),iso(u+1.32,v+.6,32),iso(u+.58,v+.6,32));
+    if(a.mood!='done')for(let k=0;k<3;k++){const[X,Y]=iso(u+.64,v+.6,30-k*3);px('#1b2440',X,Y+1,3+((floor(t*4)+k*5+i)%6),1)}
+    box(u+.62,v+.72,16,.7,.25,1.5,'#fff6dd');(PROP[a.id]||(()=>{}))(u+1.42,v+.2,16);{const[X,Y]=iso(u+.2,v+.75,16);px('#fff',X-1,Y-4,4,4);if(!calm&&floor(t*2+i)%3)px('#ffffff66',X+floor(t*2)%2,Y-7,1,2)}
+    const h=person(u,v,a,t);heads[i]=h;bubble(h[0],h[1],a.want?'idea':a.mood=='flow'?'':a.mood,t);
+    if(!calm&&a.mood=='flow'&&Math.random()<.012)spark.push({X:h[0],Y:h[1]-4,c:a.hue||'#fff',l:1})});
+  box(11.7,8.8,0,.85,1.0,34,'#e4432f');{const[X,Y]=iso(11.75,9.85,25);poly('#10162c',iso(11.78,9.81,18),iso(12.48,9.81,18),iso(12.48,9.81,30),iso(11.78,9.81,30));px('#6fd6c8',X+4+floor(t*6)%8,Y+5+floor(t*3)%5,2,2);px('#ffc93c',X+8,Y+10,3,1)}
+  spark=spark.filter(s=>(s.l-=.018)>0);for(const s of spark){s.Y-=.35;px(s.c,s.X-2,s.Y,5,1);px(s.c,s.X,s.Y-2,1,5)}
+  // the studio cat
+  {const p=calm?.3:(sin(t*.18)+1)/2,[X,Y]=iso(5.6+p*2.6,4.2);const f=cos(t*.18)>0?1:-1;px('#2b2024',X-5,Y-6,10,4);px('#2b2024',X+(f>0?3:-7),Y-10,5,5);px('#2b2024',X+(f>0?-7:5),Y-9,2,5);px('#ffc93c',X+(f>0?5:-6),Y-8,1,1);const k=calm?0:floor(t*5)%2;px('#2b2024',X-4,Y-2,2,2+k);px('#2b2024',X+3,Y-2,2,3-k)}
+  D.forEach((a,i)=>{const b=tags.get(a.id);if(b&&heads[i]){b.style.left=heads[i][0]*S/dpr()+'px';b.style.top=(heads[i][1]-(a.want||a.mood!='flow'?22:6))*S/dpr()+'px'}});
+  if(!calm)requestAnimationFrame(draw)}
+const dpr=()=>min(2,devicePixelRatio||1);
+function size(){const r=$('stage').getBoundingClientRect(),w=r.width*dpr(),h=r.height*dpr();S=max(1,floor(min(w/((RX+RY)*TW+14),h/((RX+RY)*TH+82))*4)/4);W=Math.ceil(w/S);H=Math.ceil(h/S);cv.width=W;cv.height=H;ox=floor(W/2-(RX-RY)*TW/2);oy=floor((H-(RX+RY)*TH+66)/2);if(calm)draw(0)}
+new ResizeObserver(size).observe($('stage'));
+/* ---------- words ---------- */
+const tags=new Map(),ago=ms=>{const s=max(0,floor((Date.now()-ms)/1000));return s<60?s+' s':s<3600?floor(s/60)+' min':floor(s/3600)+' h '+floor(s%3600/60)+' min'},MOOD={flow:'Working',thinking:'Thinking',stuck:'Stuck',testing:'Testing',done:'Finished'};
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e},pick=id=>{sel=id;const a=A.find(q=>q.id==id);$('to').textContent=a?'Idea for '+a.name:'Shout an idea';$('hint').textContent=a?(a.want||'They have not asked for anything, but ideas are welcome.'):'Pick someone, or tell the whole studio.';render()};
+const rows=new Map();
+function render(){const L=[...A].sort((p,q)=>(p.ord||0)-(q.ord||0));$('busy').textContent=L.filter(a=>a.mood!='done').length;$('ask').textContent=L.filter(a=>a.want).length;
+  for(const a of L){let b=tags.get(a.id);if(!b){b=el('button');b.append(document.createTextNode(''),el('small'));b.onclick=()=>pick(a.id);tags.set(a.id,b);$('tags').append(b)}b.firstChild.textContent=a.name;b.className=a.want?'want':'';
+    let r=rows.get(a.id);if(!r){r=el('div','w');r.tabIndex=0;r.append(el('h3'),el('div','t'),el('p'),el('p'),el('div','bar'),el('div','q'));r.children[4].append(el('i'));r.onclick=()=>pick(a.id);r.onkeydown=e=>{if(e.key=='Enter')pick(a.id)};rows.set(a.id,r);$('list').append(r)}
+    r.setAttribute('aria-current',a.id==sel);r.children[0].textContent=`${a.name}, ${a.role}`;r.children[2].textContent=a.doing||'';r.children[3].textContent=a.next?'Next: '+a.next:'';r.children[4].firstChild.style.width=(a.progress||0)+'%';r.children[4].firstChild.style.background=a.hue||'';r.children[5].style.display=a.want?'':'none';r.children[5].textContent=a.want?'Wants an idea: '+a.want:''}
+  tick()}
+function tick(){for(const a of A){const q=a.active||a.since||Date.now(),quiet=Date.now()-q,r=rows.get(a.id),b=tags.get(a.id);if(!r)continue;const lab=a.mood=='done'?'Finished':quiet>150000?'Thinking for '+ago(q):MOOD[a.mood]||'Working';b.children[0].textContent=lab;const t=r.children[1];t.textContent=a.mood=='done'?'Done':quiet>150000?ago(q):MOOD[a.mood]||'Working';t.append(el('small','',a.mood=='done'?'':quiet>150000?'quiet, thinking it over':`on this for ${ago(a.since||q)}`))}
+  $('sync').textContent=last?`Last check-in from the lead ${ago(last)} ago`:db?'Waiting for the first check-in':'Opening the office…'}
+setInterval(tick,1000);
+/* ---------- live data ---------- */
+const fail=m=>{$('sync').textContent=m};
+$('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!text)return;if(!db){$('fs').textContent='The office line is down. Tell me in the chat instead.';return}const a=A.find(q=>q.id==sel);try{await db.collection('ideas').doc('i'+Date.now()).set({to:a?a.id:'all',name:a?a.name:'The whole studio',text,at:Date.now(),state:'new'});$('t').value='';$('fs').textContent='Sent. The lead passes it on at the next check-in.'}catch(err){$('fs').textContent='That did not send. Try again, or tell me in the chat.'}};
+if(calm)size();else requestAnimationFrame(draw);
+db=await (window.claude?.use?.('db')??null);
+if(!db)fail('Live data is not available in this view.');else{const to=setTimeout(()=>fail('The office is slow to answer today.'),10000);
+  db.collection('agents').onSnapshot(s=>{clearTimeout(to);A=s.docs.map(d=>({id:d.id,...d.data()}));last=max(0,...A.map(a=>a.checked||0));render()},()=>fail('Lost the line to the office.'));
+  db.collection('shipped').onSnapshot(s=>{const L=s.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);$('done').textContent=L.length;$('log').replaceChildren(...L.map(q=>{const p=el('p','',q.what);p.append(el('small','',q.who));return p}))},()=>{});
+  db.collection('ideas').onSnapshot(s=>{const L=s.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at).slice(0,12);if(L.length)$('ideas').replaceChildren(...L.map(q=>{const p=el('p','',q.text);p.append(el('small','',`${q.name}: ${q.reply||(q.state=='new'?'waiting for the next check-in':'passed on')}`));return p}))},()=>{})}
+</script></body></html>
