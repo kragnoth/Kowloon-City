@@ -12,10 +12,15 @@ def life(pg,use,end):
     pg.evaluate("W.rpg.openTab('family')");go=lambda:use(pg,'.go')
     go();go();use(pg,'.fam-foot button:nth-child(2)');pg.wait_for_timeout(300);pg.evaluate('for(let i=0;i<14;i++)W.step(.033);W.stage.skip();W.step(.033)');pg.wait_for_timeout(200)
     while pg.evaluate("document.querySelector('.fam-foot .go').textContent")!='Clear the plates':go()
+    for _ in range(40):
+        if not pg.evaluate('W.stage.on'):break
+        pg.wait_for_timeout(300);pg.evaluate('W.stage.skip();W.step(.033)')
     go()
     boot(pg);assert pg.evaluate("W.family.stage()")=='keep';pg.evaluate("W.enter();W.rpg.openTab('family')");go()
     use(pg,'.fam-thing button');go();go();go()
-    pg.wait_for_function("document.querySelector('.fam-foot .go')?.textContent=='Step inside'",timeout=60000);go()
+    pg.wait_for_function("(b=>b&&!b.disabled)(document.querySelector('.fam-foot .go:not([hidden])'))",timeout=60000)
+    while pg.evaluate("document.querySelector('.fam-foot .go:not([hidden])').textContent")!='Step inside':go();pg.wait_for_timeout(300)
+    pg.wait_for_function("!document.querySelector('.fam-foot .go').disabled",timeout=60000);go()
     pg.evaluate(STEP,5);assert not pg.evaluate("W.busy()")
 
 def f(pg):

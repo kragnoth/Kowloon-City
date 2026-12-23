@@ -97,3 +97,5 @@ Owner of this text: story agent. Engine side: rpg.js and site/family.js. Design:
 - Scenes with their own shots and captions, and room for a ready one of the same name: `last` (kayan/e100, e110, e120), `note` (object stove/note).
 - Owner's rule, by proxy: the kettle and its label stay in the flat in every ending. The label's second line is only read on the last page.
 - `story_check` plays all three lives in a chain and fails if any later life mixes up an earlier ending.
+- Added in the last round: scene name `names` (kayan/e100, own shots and captions). Object `doors` (lobbyB, slot 0) exists only on the evening before the forty are settled; flags `ad_told_*`. Second route through "An Address": object `tank`, node `count`, flag `ad_saw`.
+- Journal texts are read at the moment a stage is set, so set the date flag first. `story_check` tests this.

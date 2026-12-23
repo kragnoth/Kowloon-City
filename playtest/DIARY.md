@@ -55,3 +55,45 @@ But all of life two happened on one evening, in one rain, in about ten conversat
 **Sold the well,** with no hands won, on one lucky 37% roll. The windows go dark one by one. 9.
 **Wrote "nobody there" for the forty.** Nine minutes of dark, and then "you find that you know forty birthdays". 9.
 The newer copy has readable Past cards, my own figure in the bag and an X key for choosing between a person and a thing. Wan's bucket is still blocked.
+
+---
+# Second evening, new build. Life one: Szeto Kwok-wah, wire-puller, bad at talking
+
+**Day 1.** The Past cards can be read; wire-pullers start with fuse wire and a spanner, and I used both. Climbed for the kite and fell off, minus a button. Then Ka-yan's red kite really went up over the wires, and I watched it. 9.
+Told Cheung the truth about the letters this time. "All of them? No, don't say. All of them." Then: "Tell Szeto I'm not angry. Tell Szeto next week." The first time this game has made me feel I did harm by being right. 10.
+The pump now has six days in chalk, and sleeping costs one. That is what was missing.
+**Day 2.** I asked Mok to dance (24%) and he said he'd like to be asked again. Took the class. He says "Tomorrow, then", which costs a pump day, and I paid it gladly.
+**Day 3.** He danced, and I saw it: a very big man, flat along one leg, a jet going over his head. Last time this was a paragraph. 10. Small thing: the children are in the text but not on the roof.
+Still dusk and rain on every one of these mornings.
+**Day 4, the meeting.** You sleep before it; "You have your three. Go to bed." Then the camera pulls back, the caption says "They are on the stairs, and at the windows, and on the cart", and there is nobody. Two people and some stools, at "noon", in the dark. The dance showed me how good this could be. 4.
+Swapped Yau's watch for a ship's bearing I then didn't need. Registered Kam Shing as a boat on Form 11.
+A card now says Miss Ng is waiting for me with something under her arm. I would have found the next generation by myself this time.
+**The goodbyes.** Everybody knows. Cheung: "I was angry with you for about a week. Then I noticed that I'd stopped waiting for the post, and I'd started just sitting here, and it was nice." Wan heard the notice go up from inside the bucket. Szeto kept Yau's torn-up first letter: "I am told that you are kind to radiators." The joke from the first screen of the game, and he had noticed me. That is the best payoff in either build. 10.
+**Supper.** The whole table, filmed, everybody eating with chopsticks. Then the seven, and Cheung says it to the biscuits: "It was better to know." 10. The film says "Everybody has come" and then the screen says 0 of 7 and asks me to open the door; the order is back to front.
+Packed the kettle ("You can start anywhere, if you can offer someone tea"), the water book, and the first letter with our address on it. ("It was a bill. I was so proud.")
+
+## Life two: Cheung Mei-ling, a child who was taken in, census clerk
+"The child from the landing, the one who came in to borrow a spoon and was still there at supper... One day there was simply a third hook by the door." 10.
+The dentist I ignored went home over the border. Old Cheung: "Szeto Kwok-wah told me a hard thing once, straight out, and then stood there and waited, in case I needed somebody to be standing there." Bing now remembers the bucket on Wan, because it was Wan. The inspector comes in five days.
+Asked for everybody's real names. It costs Mei-fong her machine: "At least you said it." She turns it off, and I hadn't noticed how loud it was. Harder and better than "care of". 10.
+Ka-yan: "Tell them tonight. Nobody should hear their own name by surprise." So I went to tell them. Cheung had one mild line and Mok had nothing. 5.
+With the bucket in my hand the bed and kettle at home stop answering. I stood in front of my own bed for a while.
+**The forty names.** "She says every name aloud as she writes it, and every time a window answers, 'Here.'" Three workshops closed. Mei-fong "does not come down to the square for a while". It cost what they said it would. 10. No film for it though, and I looked at a wall while the square was "full".
+**Second farewell.** Not the same game as last time. The people to visit are marked. Yip gives me a shirt: "It's taken me all this time to get round to the rest of it." Cheung wears his brass number to supper "so that they know where to put me". A very old woman looks at the table and says "Elbows", and forty years of elbows come off it. 10.
+The things I pack quote the one who packed them before me. The key tag has "a line in 's writing": a name is missing there.
+
+## Life three: Cheung Oi-lin, lost property clerk. "Please Bring the Kettle"
+A card under the door for Mr Yau, dead for two lifetimes: "YOUR ORDER IS READY. PAID IN FULL. PLEASE BRING THE KETTLE." 9 before I had moved.
+**Day 1.** The bus driver pulls over at seven, when the jet comes, "and everybody looks up... What am I going to pull over for, now?" The airport is closing. Bing: "What is it now? Is it Thursday?"
+Yau ordered a whistle with one note: "Not possible." "Not possible." "Tuesday?"
+The Collection, in the old pawnshop, has my family's things under glass with the wrong cards. CEREMONIAL HELMET. BOAT, TOY. I had to say what they were for, and I could, because I was there. The bucket. The shoe. The hairpin. That is the cleverest quest in three lives. 10.
+"Fill it to the brim": "like a very small person shouting in a bath". Then the ruler, the box of short rulers I tripped over in the first ten minutes of life one, gives exactly the right height, and the kettle sings the note Yau never had. Everybody comes out and looks up, and there is no jet. 10. The film of it shows two women standing on a roof, with no kettle.
+**Four Years on One Door.** Yuet nurses by night, Fai drives the first bus. They share one bed and have never met; the whole back of the door is writing. "There was a moon. I saved you some." I got them on to the landing at six, and they could think of nothing to say, and Fai wrote on the door: "Hello." 10.
+**Tock, Tock.** A tape of a dead man laughing at something falling down stairs. It is Mr Leung, whom I sat with two lives ago. Tsang says the kettle's note is the pump when she ran true: "He was tuning." So "Bearing hot again", which I read in Yau's book as a complaint, was music. 10.
+Bo-yi, on page three of her system: "I've got as far as 'Unless'."
+**The lending room.** Ka-yan went pink; she still goes pink. "I'd like to borrow the bell." A boy loses my family's red kite on the number eleven, and I write "Out", and leave the other column empty: "It's only late." Then the label on the kettle, which I have read for three lives, lifts at one corner. "LEAVE ROOM," it says, "FOR ONE MORE." 10, and the best ending of the three.
+The picture lets it down badly. "A minute to seven, on every roof": two women on one roof. "Everybody stops": two women. The last jet, the thing this whole life waits for, does not fly over. It flew over Mok, in life one. 3 for the film.
+**Third farewell.** Bo-yi wore her father's bucket on Sunday: "It's quite peaceful. It smells of him, and soup." Fai and Yuet have two hours a day together now: "Yesterday we just sat there and watched the rice." At the supper there is one place too many. "Leave it," says Bing. "It'll be for somebody." The key tag, turned over for the first time, says "Next." 10.
+**Life four, five minutes.** No story yet, and it says so. The bed: "three dents in the pillow, one inside the other, like the rings in a tree." 8, for one sentence.
+
+**Afterwards.** Slept through the inspector's deadline on purpose. Ka-yan told him she had lost her pencil, and he looked at the forty pencils on her table. She got a written warning, and pinned it up. Kind, and it cost her something.

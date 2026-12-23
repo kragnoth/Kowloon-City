@@ -14,9 +14,9 @@ vec3 skyc(vec3 n,float o){float h=max(n.y,0.);vec3 a=mix(uFog,uAir,o),z=mix(vec3
 export const LIT=`
 vec3 daylight(){float g=vK.z;if(g>.01){if(g>.9)return vec3(1.);if(g>.7)return vec3(uLamp.z);return mix(vec3(uLamp.y),vec3(.07,.085,.12)+.09*uSky,step((g-.1)/.5,uLamp.w));}
  vec3 N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,vW-cameraPosition)>0.)N=-N;
- vec3 k=mix(vec3(1.),uSky,vK.y)+uSun*max(dot(N,uSunD),0.)*smoothstep(.25,.8,vK.y);return vK.x*k+(1.-vK.x)*mix(1.,uLamp.x,smoothstep(.1,.5,vK.y));}
+ vec3 k=mix(vec3(1.),uSky,vK.y)+uSun*max(dot(N,uSunD),0.)*smoothstep(.25,.8,vK.y);return vK.x*k+(1.-vK.x)*mix(1.,uLamp.x*mix(1.,.62,clamp((uSky.g-1.)*.5,0.,1.)),smoothstep(.06,.36,vK.y));}
 // a courtyard gets real daylight on top of its lamps; alleys do not, roofs have theirs already
-vec3 skyfill(){return vK.z>.01?vec3(0.):vec3(.94,1.,1.08)*max(uSky.g-1.,0.)*.15*smoothstep(.27,.47,vK.y)*(1.-.8*smoothstep(.6,.95,vK.y));}
+vec3 skyfill(){return vK.z>.01?vec3(0.):mix(vec3(.94,1.,1.10)*max(uSky.g-1.,0.),max(uSky-1.,vec3(0.)),.4)*(.05*smoothstep(.02,.16,vK.y)+.27*smoothstep(.14,.46,vK.y))*(1.-.85*smoothstep(.6,.95,vK.y));}
 `;
 export const DOME=`varying vec3 d;uniform vec3 uFog;uniform float uHigh;${SKYC}
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -24,10 +24,10 @@ void main(){vec3 n=normalize(d);float s=sin(n.x*6.+n.z*3.)*sin(n.z*7.-n.y*5.)+.5
  float u=max(dot(n,uSunD),0.);c+=uSun*(.16*pow(u,24.)+.5*smoothstep(.9985,.9992,u))*smoothstep(-.02,.1,n.y);
  vec3 q=floor(n*210.);float st=hs(q);c+=vec3(.8,.82,.95)*uStar*step(.9985,st)*up*(.4+.6*fract(st*771.));gl_FragColor=vec4(c,1.);}`;
 /* ---------- the day in keyframes: hour, air, top of the sky, horizon, sky light, sun, [lamps, windows, signs, dark windows], alley air ---------- */
-const K=[[0,[.040,.044,.078],[.050,.056,.115],[.040,.028,.022],[.60,.64,.80],[0,0,0],[1,1,1,.80],.55],[4.4,[.040,.044,.078],[.050,.056,.115],[.040,.028,.022],[.60,.64,.80],[0,0,0],[1,1,1,.86],.55],
+const K=[[0,[.062,.070,.122],[.060,.070,.150],[.040,.028,.022],[.80,.90,1.18],[0,0,0],[1,1,1,.80],.55],[4.4,[.062,.070,.122],[.060,.070,.150],[.040,.028,.022],[.80,.90,1.18],[0,0,0],[1,1,1,.86],.55],
  [5.6,[.20,.17,.23],[.17,.20,.36],[.20,.09,.05],[.95,.92,.98],[0,0,0],[1,1,1,.66],.8],[7,[.54,.45,.37],[.36,.47,.62],[.26,.14,.02],[2.8,2.35,1.55],[1.7,1.05,.45],[.72,.85,.85,.55],1.12],[9,[.60,.61,.58],[.36,.53,.72],[.10,.06,.02],[3.8,3.65,2.4],[1.6,1.3,.85],[.5,.7,.68,.6],1.3],
  [12.5,[.64,.68,.68],[.33,.54,.78],[.05,.04,.02],[4.3,4.3,2.95],[1.7,1.55,1.15],[.42,.6,.62,.62],1.4],[16,[.62,.60,.53],[.36,.51,.70],[.12,.08,.02],[3.7,3.4,2.2],[1.8,1.35,.7],[.55,.7,.7,.55],1.3],[17.4,[.42,.30,.29],[.38,.36,.54],[.34,.14,.03],[2.0,1.55,1.3],[1.5,.65,.2],[.9,.9,.9,.25],1.1],
- [18.3,[.15,.125,.215],[.36,.29,.47],[.13,.06,.03],[1,1,1],[0,0,0],[1,1,1,0],1],[20,[.085,.076,.140],[.13,.115,.235],[.09,.045,.03],[.76,.74,.86],[0,0,0],[1,1.03,1.05,0],.8],[22.5,[.050,.050,.092],[.062,.066,.140],[.06,.035,.025],[.62,.64,.80],[0,0,0],[1,1.03,1.05,.35],.62],[24,[.040,.044,.078],[.050,.056,.115],[.040,.028,.022],[.60,.64,.80],[0,0,0],[1,1,1,.80],.55]];
+ [18.3,[.15,.125,.215],[.36,.29,.47],[.13,.06,.03],[1,1,1],[0,0,0],[1,1,1,0],1],[20,[.085,.076,.140],[.13,.115,.235],[.09,.045,.03],[.88,.86,1.0],[0,0,0],[1,1.03,1.05,0],.8],[22.5,[.066,.070,.124],[.066,.074,.158],[.06,.035,.025],[.82,.88,1.12],[0,0,0],[1,1.03,1.05,.35],.62],[24,[.062,.070,.122],[.060,.070,.150],[.040,.028,.022],[.80,.90,1.18],[0,0,0],[1,1,1,.80],.55]];
 const mixv=(a,b,t)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*t):a+(b-a)*t;
 export const sample=h=>{h=((h%24)+24)%24;let i=1;while(K[i][0]<h)i++;const a=K[i-1],b=K[i],t=(h-a[0])/(b[0]-a[0]||1);return a.slice(1).map((v,j)=>mixv(v,b[j+1],t))};
 /* ---------- weather: the first evening is wet, later about two days in five have a spell of rain. Same day, same city, same rain ---------- */
@@ -45,7 +45,7 @@ export function createHours({rpg,scene,settings,city,npcs,people,hero,cam,ctl,ra
   function paint(){const h=hour(),w=weather(day(),h,city()?.seed||1),[air,zen,hor,sky,sun,lamp,deep]=sample(h),g=w.grey,gr=v=>{const m=(v[0]+v[1]+v[2])/3;return v.map(x=>x+(m*.86-x)*g*.7)},dusk=1-ss(2,3.2,sky[0]);
     // the wet dusk of the first evening is the look the game was painted for: grey only bites by day
     const q=1-dusk,bite=(v,k)=>v.map(x=>x*(1-(1-k)*g*q));Object.assign(st,w);U.uAir.value.fromArray(mixv(air,bite(gr(air),.8),q));U.uZen.value.fromArray(mixv(zen,bite(gr(zen),.75),q));U.uHor.value.fromArray(hor).multiplyScalar(1-.8*g*q);U.uSky.value.fromArray(bite(sky,.62));U.uSun.value.fromArray(sun).multiplyScalar(1-g);
-    const a=(h-6)/12.6*PI;U.uSunD.value.set(cos(a)*.8,max(.05,sin(a)),.42).normalize();U.uLamp.value.fromArray(lamp);U.uDeep.value=deep;U.uStar.value=(1-ss(.3,.75,sky[0]*.6))*(1-g)*ss(.75,.55,sky[0]);G.uFog.value.set(.150,.125,.215).multiplyScalar(deep);
+    const a=(h-6)/12.6*PI;U.uSunD.value.set(cos(a)*.8,max(.05,sin(a)),.42).normalize();U.uLamp.value.fromArray(lamp);if(st.dim&&st.dimW){const v=U.uLamp.value;v.w=st.dim>=1?1.01:st.dim*.93}else if(st.dim){const v=U.uLamp.value,k=st.dim;v.x+=(.4-v.x)*k;v.y+=(.5-v.y)*k;v.z+=(.06-v.z)*k;v.w+=(1.01-v.w)*k}U.uDeep.value=deep;U.uStar.value=(1-g)*ss(.93,.82,sky[0]);G.uFog.value.set(.150,.125,.215).multiplyScalar(deep);
     GW.uWet.value=wetOf()*w.wet;for(let i=0;i<3;i++)DAY.sky[i]=U.uSky.value.getComponent(i)+U.uSun.value.getComponent(i)*.3}
   function tick(dt,paused){const s=S();U.uHigh.value=ss(5,11,cam.position.y);s.hour??=START;
     if(!paused){const a=s.hour,b=a+dt/60;s.hour=b>=24?b-24:b;if(a<DAWN&&b>=DAWN&&s.started)rpg.newDay?.()}
@@ -116,5 +116,5 @@ export function createHours({rpg,scene,settings,city,npcs,people,hero,cam,ctl,ra
   const text=()=>{const h=hour(),m=floor(h*60+.001);return`${floor(m/60)%24}:${String(m%60).padStart(2,'0')}`};
   // a slept night: the light turns at once, people are at their morning places
   let slept=false;rpg.onSleep?.(()=>{slept=true;st.shown=null});
-  return{tick(dt,p){tick(dt,p);if(slept){slept=false;settle()}st.live=true},settle(only){clearCrowd();st.live=false;if(!only)settle()},atHome,text,paint,get rain(){return st.rain},get wet(){return st.wet},get hour(){return hour()},
+  return{tick(dt,p){tick(dt,p);if(slept){slept=false;settle()}st.live=true},settle(only){clearCrowd();st.live=false;if(!only)settle()},atHome,text,paint,dim(v,only){v=v||0;st.dimW=!!only;if(v!==(st.dim||0)){st.dim=v;paint()}},at(h){S().hour=h;st.shown=null;paint()},get rain(){return st.rain},get wet(){return st.wet},get hour(){return hour()},
     save:()=>({h:S().hour,d:S().day}),load(o){if(o&&o.d===S().day&&o.h>=0&&o.h<24)S().hour=o.h;st.shown=null},test:{set(h,d){S().hour=h;if(d)S().day=d;st.shown=null;paint()},settle:()=>{st.live=false;settle();st.live=true},crowd:v=>{st.crowd=v},get c(){return crowd},hidden,due,st}}}

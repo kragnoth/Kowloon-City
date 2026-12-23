@@ -113,11 +113,11 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
   rpg.onOpen((k,id)=>{if(k=='talk'&&id==story.farewell?.from&&lead()&&g.flag('fam_asked')!==S().day)ask()});
   const guests=()=>(story.farewell?.table||Object.keys(story.npcs||{}).map(npc=>({npc})))
     .filter(t=>own(story.npcs,t.npc)&&(t.if?passes(t):g.like(t.npc)>=55)).map((t,i)=>[t,g.like(t.npc),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,7).map((x,i)=>({...x[0],dish:x[0].dish||DISH[i][0],text:x[0].text||DISH[i][1]})).reverse(); // whoever liked you best comes last
-  function table(){const l=guests(),n=Math.min(mine().dish,l.length),first=stage()!='table'&&!n;rpg.farewell({stage:'table'});const t=l[n-1],done=n>=l.length;
+  function table(){const l=guests(),n=Math.min(mine().dish,l.length),last_=n>0&&n>=l.length&&!g.flag('fam_film');rpg.farewell({stage:'table'});const t=l[n-1],done=n>=l.length;
     const cloth=h('div',{cls:'fam-table','aria-hidden':'true'},h('div',{cls:'seats'},(l.length?l:[null]).map((x,i)=>{const on=i<n,p=h('i',{cls:'plate'}),[a,b]=FOOD[i%FOOD.length];p.style.setProperty('--a',a);p.style.setProperty('--b',b);return h('span',{cls:'seat'+(on||!x?' on':'')+(i==n-1?' now':'')},x&&on&&face(x.npc),p)})));
     const next=()=>{rpg.farewell({dish:n+1});table()};
     page('table','The last evening',l.length?`${n} of ${l.length} at the table`:'',[cloth,h('div',{cls:'fam-say',role:'status'},!l.length?P(F('tableEmpty')):!t?P(story.farewell?.tableEmpty&&l.every(x=>/^(lau|kwok)$/.test(x.npc))?F('tableEmpty'):F('tableIntro')):[h('h3',{text:story.npcs[t.npc].name}),h('p',{cls:'spot',text:say(t.dish)}),P([t.text])].flat())],
-      [done?btn('Clear the plates',()=>{rpg.farewell({stage:'keep'});keep()},'first go'):btn(n?'Who is next?':'Open the door',next,'first go'),n&&!done&&btn('Let everyone in',()=>{rpg.farewell({dish:l.length});table()}),btn('Not tonight',close)]);if(first&&at()=='tea')rpg.stage?.({fx:'table'})}
+      [done?btn('Clear the plates',()=>{rpg.farewell({stage:'keep'});keep()},'first go'):btn(n?'Who is next?':'Open the door',next,'first go'),n&&!done&&btn('Let everyone in',()=>{rpg.farewell({dish:l.length});table()}),btn('Not tonight',close)]);if(last_&&at()=='tea'){g.setFlag('fam_film');rpg.stage?.({fx:'table'})}}
   function things(){const a=(story.farewell?.keepsakes||[]).filter(k=>(k.item?g.has(k.item):true)&&passes(k)).map(k=>({id:k.id,item:k.item||null,name:k.name||story.items[k.item]?.name||k.id,lines:k.lines.map(say)})),had=new Set(a.map(k=>k.item));
     for(const id of Object.keys(S().items).sort((x,y)=>{const v=i=>story.items[i]?.value||1e6;return v(y)-v(x)}))if(id!='flatkey'&&own(story.items,id)&&!had.has(id)&&a.length<9&&(!(story.items[id].value>0)||a.length<4))a.push({id,item:id,name:story.items[id].name,lines:['It was there on the day things went right.','Somebody gave it to me and would not hear of thanks.','I never found out what it is for. Perhaps you will.']});
     if(a.length<3)a.push({id:'k_kettle',item:null,name:'The kettle with a label on it',lines:['It is the first thing I ever filled here.','Everybody who sat down in this flat was given something from it.','Do not fill it past the line. Nobody knows why.']});return a.slice(0,9)}
@@ -168,10 +168,14 @@ export function createFamily({rpg,story,store,look,seed,people={},ready=()=>true
       s=>{const saved=snapshot(store).saved;return writeAll(store,{...saved,rpg:s,look:lk,seed:ns,pos:null,seen:null,bg:s.bg})});
     if(!ok){if(fn0===undefined)delete mine_.fam_name;else mine_.fam_name=fn0;rpg.toast('The handover could not be saved, so nothing has changed.');preview?.(null);return false}
     arrive({kind:'heir',seed:ns,look:lk,bg:S().bg,from},[...later.map((x,i)=>h('p',{text:x,cls:!i&&x.length<40?'when':null}))],{heir:d.name,parent:old});return true}finally{busy=false}}
+  // a long letter is dealt out in sheets, so that its last lines are never below the edge
+  function sheets(go){const box=go.closest('.rpg-win')?.querySelector('.rpg-main');if(!box)return;const all=[...box.children],more=btn('Read on',()=>{at_=end;deal();},'go');let at_=0,end=0;
+    const deal=()=>{all.forEach((e,i)=>{e.hidden=i<at_});end=all.length;while(end>at_+1&&box.scrollHeight>box.clientHeight+2)all[--end].hidden=true;box.scrollTop=0;const rest=end<all.length;go.hidden=rest;if(rest){if(!more.isConnected)go.before(more);more.focus({preventScroll:true})}else{more.remove();if(!go.disabled)go.focus({preventScroll:true})}};
+    deal()}
   // the curtain stays down while the page rebuilds the city
   function arrive(p,first,m){step='later';const go=btn('One moment…',close,'go first');go.disabled=true;
-    page('later',story.title||'Kam Shing','',[first,P(story.intro||[],m)],[go]);step='later';
-    const run=()=>{for(const f of subs)safe(()=>f(p));if(!rpg.isOpen())return;go.textContent='Step inside';go.disabled=false;go.focus({preventScroll:true})};arrive.run=run;setTimeout(()=>{if(arrive.run===run){arrive.run=null;run()}},60)}
+    page('later',story.title||'Kam Shing','',[first,P(story.intro||[],m)],[go]);step='later';sheets(go);
+    const run=()=>{for(const f of subs)safe(()=>f(p));if(!rpg.isOpen())return;go.textContent='Step inside';go.disabled=false;(go.hidden?go.parentElement?.querySelector('.go:not([hidden])')||go:go).focus({preventScroll:true})};arrive.run=run;setTimeout(()=>{if(arrive.run===run){arrive.run=null;run()}},60)}
 
   /* ---------- save files ---------- */
   function exportText(){return JSON.stringify(snapshot(store))}

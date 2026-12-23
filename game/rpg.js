@@ -47,7 +47,7 @@ const cleanFarewell=w=>w&&typeof w=='object'&&(STEPS.includes(w.stage)||w.stage=
 const paras=t=>String(t??'').split(/\n+/).filter(s=>s.trim()).map(s=>h('p',{text:s.trim()}));
 
 export function createRPG({story,root,save,playerName,random=Math.random,hotkey}){
-  const fns={change:new Set,open:new Set,close:new Set,tab:new Set},emit=(k,...a)=>{for(const f of[...fns[k]])try{f(...a)}catch(e){console.error(e)}};
+  const fns={change:new Set,open:new Set,close:new Set,tab:new Set,sleep:new Set},emit=(k,...a)=>{for(const f of[...fns[k]])try{f(...a)}catch(e){console.error(e)}};
   const sub=k=>f=>{fns[k].add(f);return()=>fns[k].delete(f)};
   const safe=(f,d,...a)=>{if(typeof f!='function')return f===undefined?d:f;try{return f(g,...a)}catch(e){console.error('story:',e);return d}};
   // a family trait opens every choice that asks for a skill of 6 or less, but it does not change the odds of a check
@@ -58,11 +58,11 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   // several stories can share one game: story.all lists them, story.use(id) turns `story` into another (see library() in family.js)
   const all=story.all||{[story.id||'tap']:story},first=story.first||Object.keys(all)[0],book=id=>own(all,id)||story,useStory=id=>story.use?.(own(all,id)?id:first);
   // ---- state
-  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},asked:{},track:null,gen:1,story:first,lifeId:'l1',family:[],heir:null,keepsakes:[],world:{fates:{},priceUp:0,water:''},farewell:null,hair0:null});
+  const fresh=()=>({v:V,started:false,bg:'',money:0,day:1,skills:{talk:{l:3,p:0},wits:{l:3,p:0},nimble:{l:3,p:0},craft:{l:3,p:0}},items:{},quests:{},flags:{},like:{},res:{},charm:{},tried:{},asked:{},track:null,gen:1,story:first,lifeId:'l1',family:[],heir:null,keepsakes:[],world:{fates:{},priceUp:0,water:''},farewell:null,hair0:null,hour:18});
   let S=fresh(),place=null,depth=0,dirty=false;
   function clean(r){
     if(!r||typeof r!='object'||Array.isArray(r)||!r.started)return null;
-    const s=fresh();s.started=true;s.story=own(all,r.story)?r.story:first;const B=book(s.story);s.bg=typeof r.bg=='string'?r.bg:'';s.money=Math.floor(num(r.money,0));s.day=Math.floor(num(r.day,1,1));
+    const s=fresh();s.started=true;s.story=own(all,r.story)?r.story:first;const B=book(s.story);s.bg=typeof r.bg=='string'?r.bg:'';s.money=Math.floor(num(r.money,0));s.day=Math.floor(num(r.day,1,1));s.hour=num(r.hour,18,0,23.999);
     for(const k in SK){const q=own(obj(r.skills),k);s.skills[k]=typeof q=='number'?{l:Math.floor(num(q,3,1,MAXSK)),p:0}:{l:Math.floor(num(q?.l,3,1,MAXSK)),p:num(q?.p,0,0,.999)}}
     for(const[k,n]of Object.entries(obj(r.items)))if(I(k)&&num(n,0)>=1)s.items[k]=Math.floor(num(n,0));
     for(const[k,q]of Object.entries(obj(r.quests))){const st=num(q?.s,0);if(!own(B.quests,k)||!st)continue;
@@ -113,8 +113,8 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     // copies, oldest first: a story may read these but never change them. by = the name of whoever kept it, line = why
     get keepsakes(){return S.keepsakes.map(({id,item,name,by,line})=>({id,item,name,by,line}))},
     get family(){return S.family.map(({name,story,end,relation,remembered,facts})=>({name,story,end,relation,remembered:[...(remembered||[])],facts:{...facts}}))},
-    fate:n=>own(S.world.fates,n)||'',keepsake:k=>S.keepsakes.some(x=>x.item===k||x.id===k),get place(){return place},get day(){return S.day},
-    sleep(){S.day++;toast(`You sleep. Day ${S.day} begins.`);commit()}};
+    fate:n=>own(S.world.fates,n)||'',keepsake:k=>S.keepsakes.some(x=>x.item===k||x.id===k),get place(){return place},get day(){return S.day},get hour(){return S.hour??18},
+    sleep(){S.day++;S.hour=7;emit('sleep');toast(`You sleep. Day ${S.day} begins.`);commit()}};
 
   const chance=(skill,dc,like=50)=>Math.round(clamp(60+12*(g.skill(skill)-dc)+(like-50)*.2,10,95));
   function roll(skill,pc,key){const ok=random()*100<pc;if(S.tried[key]!=S.day){S.tried[key]=S.day;g.train(skill,ok?.12:.08)}return ok} // one lesson per check per day
@@ -139,7 +139,7 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
   function close(){if(!win)return;win=C=null;layer.hidden=true;layer.replaceChildren();const b=back;back=null;
     const t=b&&b!=document.body&&b.isConnected?b:document.querySelector('canvas[tabindex]');t?.focus({preventScroll:true});emit('close')}
   const opened=(was,...a)=>{if(!was)emit('open',...a);return true};
-  const focusables=()=>[...win.querySelectorAll('button,summary,input,select,[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]'));
+  const focusables=()=>[...win.querySelectorAll('button,summary,input,select,[tabindex="0"]')].filter(e=>!e.disabled&&!e.closest('[hidden]')&&(e.getClientRects?.().length??1));
 
   addEventListener('keydown',e=>{
     if(!win||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();const k=e.key,act=document.activeElement,hk=hotkey?.(e)??({e:'act',E:'act',j:'journal',J:'journal',b:'bag',B:'bag'})[k];if(win.grab){e.preventDefault();win.grab(e);return}
@@ -319,5 +319,5 @@ export function createRPG({story,root,save,playerName,random=Math.random,hotkey}
     catch(e){console.error(e);S=old;useStory(was)}finally{depth--;quiet=false;dirty=false;moved=[];follow=null}emit('change');return ok}
   return{ended,farewell,handover,clean:r=>clean(r),story,g,get state(){return S},hasGame:()=>!!read(),newGame,load,reset,talk,talkResident,examine,openJournal,openBag,openTab,stepTab,addTab,setTrade:f=>{ext=f},setStager:f=>{stager=f},stage,panel,track,cycle,h,close,el:()=>win,unheard:(n,t)=>says(n,t).some(x=>!own(own(S.asked,n),t.id)?.includes(x)),heard:(n,t)=>!!own(own(S.asked,n),t),setBeside:f=>{beside=f},isOpen:()=>!!win,
     npcActive:id=>!!N(id)&&pass(N(id)),objActive:id=>!!O(id)&&pass(O(id)),objective,quests,markers,setPlace(id){if(id!==place){place=id??null;emit('change')}},
-    onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),onTab:sub('tab'),toast:t=>toast(t)}
+    onChange:sub('change'),onOpen:sub('open'),onClose:sub('close'),onTab:sub('tab'),onSleep:sub('sleep'),newDay(){toast('It is getting light, and you have not slept. Your next day begins when you do.')},toast:t=>toast(t)}
 }

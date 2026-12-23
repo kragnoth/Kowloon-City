@@ -1,6 +1,6 @@
 // Inventory: a nine-slot hotbar on screen, a 9x4 grid behind it, and a two-panel counter for shops.
 // rpg.state.items says what you own. The slots only remember how you arranged it.
-export const TILE={items:'flatkey waterbook bearing forms contract kite nine cert sonletter watch fusewire bandage spanner abacus teatin noodles cake sweets syrup birdseed radio torch generic coin'.split(' '),more:'ruler golfball harmonica jar windowbox lamp shelf hotplate foldbed wireless bench bucket ad_parcel ad_page'.split(' '), // more: from tile 64
+export const TILE={items:'flatkey waterbook bearing forms contract kite nine cert sonletter watch fusewire bandage spanner abacus teatin noodles cake sweets syrup birdseed radio torch generic coin'.split(' '),more:'ruler golfball harmonica jar windowbox lamp shelf hotplate foldbed wireless bench bucket ad_parcel ad_page th_whistle ashtray'.split(' '), // more: from tile 64
  
   skill:{talk:24,wits:25,nimble:26,craft:27},verb:{look:32,talk:33,use:34,take:35,item:36,walk:37,bag:38,done:39}};
 export const iconOf=id=>{const i=TILE.items.indexOf(id),j=TILE.more.indexOf(id);return i>=0?i:j>=0?64+j:TILE.items.indexOf('generic')};

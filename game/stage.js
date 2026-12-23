@@ -2,7 +2,7 @@
 // cue: {fx?, actor, clip?, secs?, shot?:'wide'|'two'|'face'|'high'|'low'|[[shot,secs],...], cap?:string|[[at,text],...], if?, once?, hide?:true}
 import * as T from 'three';
 import {CLIPS,randomLook} from './people.js';
-const {sin,cos,PI,abs,min,max,hypot,atan2,exp,tan,floor}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},UP=new T.Vector3(0,1,0),V=(x,y,z)=>new T.Vector3(x,y,z);
+const {sin,cos,PI,abs,min,max,hypot,atan2,exp,tan,floor}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},I4=new T.Matrix4(),UP=new T.Vector3(0,1,0),V=(x,y,z)=>new T.Vector3(x,y,z);
 // stand-ins until a clip exists
 const FALL={solo:'ballet',pole:'first',kite:'watch'},HOLD=9; // seconds that a jet stops everything
 // ready scenes; a cue may override any field
@@ -11,12 +11,13 @@ export const SCENES={
   plate:{secs:9,shot:'gap',cap:'A plate comes across the gap on a bamboo pole.'},
   kite:{clip:'kite',secs:10,shot:'kite',cap:'The red kite is back above the wires.'},
   tap:{clip:'tap',secs:7,shot:'tap',cap:'A cough of brown. Then the tap runs clear.'},
+  letter:{clip:'read'},son:{clip:'behind'},meeting:{clip:'point'},bell:{clip:'ring'},dark:{clip:'write'},last:{clip:'up'},note:{clip:'up'},names:{clip:'read'},windows:{clip:'read',secs:9.5},
   table:{secs:11,shot:[['table',6],['table2',5]],cap:'Everybody has come.'}};
 const mat=(c,glow=0,{alpha=1,...o}={})=>new T.ShaderMaterial({side:T.DoubleSide,...o,uniforms:{c:{value:new T.Color(...c)},g:{value:glow},a:{value:alpha}},
   vertexShader:'varying vec3 n;void main(){n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',
   fragmentShader:'uniform vec3 c;uniform float g,a;varying vec3 n;void main(){vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.);float l=.42+.42*max(dot(m,normalize(vec3(.4,.8,.45))),0.)+.16*max(-m.y,0.);gl_FragColor=vec4(c*mix(l,1.,g),a);}'});
 
-export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,room=()=>-1,blob=null,root=document.body,small=false,onEnd=()=>{}}){
+export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,room=()=>-1,blob=null,root=document.body,small=false,dim=()=>{},at=()=>{},onEnd=()=>{}}){
   let A=null;const still=()=>!!settings.reducedMotion;
   const css=document.createElement('style');css.textContent='.stage{position:fixed;inset:0;z-index:60;cursor:pointer;background:linear-gradient(#0a070d,#0a070d) top/100% 6vh no-repeat,linear-gradient(#0a070d,#0a070d) bottom/100% 13vh no-repeat;opacity:0;transition:opacity .35s}.stage.on{opacity:1}.stage p{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(92vw,46rem);min-height:13vh;margin:0;display:grid;place-items:center;text-align:center;color:#f6ead2;font-size:clamp(1rem,1.1em,1.4rem);line-height:1.35;text-wrap:balance}.stage small{position:absolute;right:1.2rem;top:0;height:6vh;display:grid;place-items:center;color:#cdbb9d;font-size:.85rem}body.still .stage{transition:none}';document.head.append(css);
 
@@ -32,9 +33,16 @@ export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,
   /* ---- shots: every one is tested against the city, so the camera is never in a wall and always sees its subject */
   const d0=V(),sees=(P,q,slack=.16)=>{d0.subVectors(q,P);const l=d0.length();return l<.05||city().clear(P,d0.divideScalar(l),l)>=l-slack};
   // the feelers know walls and floors; this asks the picture itself, so signs, awnings, tanks and parapets count too
-  const rc=new T.Raycaster(),bare=(P,q,slack=.3)=>{const l=P.distanceTo(q);if(l<slack+.05)return true;d0.subVectors(q,P).divideScalar(l);rc.set(P,d0);rc.near=.02;rc.far=l-slack;return!rc.intersectObjects(near(),false).length},blocked=(P,l,lim=9)=>{let n=0;for(const q of l)if(!bare(P,q)&&++n>lim)break;return n};
+  const rc=new T.Raycaster(),bare=(P,q,slack=.3)=>{const l=P.distanceTo(q);if(l<slack+.05)return true;d0.subVectors(q,P).divideScalar(l);rc.set(P,d0);rc.near=.02;rc.far=l-slack;return A.cue.fx=='plate'||A.cue.fx=='table'?!rc.intersectObjects(near(),false).length:!grid().hit(P,d0,.02,l-slack)},blocked=(P,l,lim=9)=>{let n=0;for(const q of l)if(!bare(P,q)&&++n>lim)break;return n};
   // only what stands around the scene
   const near=()=>{if(A.near)return A.near;const l=[],c=V(A.at.x,A.at.y+1,A.at.z);if(A.cue.fx=='plate'||A.cue.fx=='table')return A.near=city().group.children.flatMap(o=>{const m=[];o.traverse(q=>q.isMesh&&m.push(q));return m});city().group.traverse(o=>{if(!o.isMesh)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();const b=o.geometry.boundingSphere;if(b.center.distanceTo(c)-b.radius<16)l.push(o)});return A.near=l};
+  // the same question asked of a grid of triangles, a metre to the cell: a raycaster walks every triangle of the block each time, which took seconds on a roof
+  function grid(){if(A.grid)return A.grid;const o=A.at,R=16,W=2*R,cells=new Map(),L=[],v=V(),t=[0,0,0,0,0,0,0,0,0],id=(x,y,z)=>x+W*(y+W*z);for(const m of near()){m.updateMatrixWorld();if(!m.visible)continue;const p=m.geometry.attributes.position,ix=m.geometry.index,n=ix?ix.count:p.count,idm=m.matrixWorld.equals(I4);
+      for(let i=0;i<n;i+=3){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(let k=0;k<3;k++){const j=ix?ix.getX(i+k):i+k;let x,y,z;if(idm){x=p.getX(j);y=p.getY(j);z=p.getZ(j)}else{v.fromBufferAttribute(p,j).applyMatrix4(m.matrixWorld);x=v.x;y=v.y;z=v.z}t[k*3]=x;t[k*3+1]=y;t[k*3+2]=z;x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y);z0=min(z0,z);z1=max(z1,z)}
+        const a0=max(0,floor(x0-o.x+R)),a1=min(W-1,floor(x1-o.x+R)),b0=max(0,floor(y0-o.y+R)),b1=min(W-1,floor(y1-o.y+R)),c0=max(0,floor(z0-o.z+R)),c1=min(W-1,floor(z1-o.z+R));if(a0>a1||b0>b1||c0>c1)continue;const k=L.length;for(let q=0;q<9;q++)L.push(t[q]);for(let z=c0;z<=c1;z++)for(let y=b0;y<=b1;y++)for(let x=a0;x<=a1;x++){const g=id(x,y,z),l=cells.get(g);l?l.push(k):cells.set(g,[k])}}}
+    const tri=(i,p,d,lo,hi)=>{const ax=L[i],ay=L[i+1],az=L[i+2],ex=L[i+3]-ax,ey=L[i+4]-ay,ez=L[i+5]-az,fx=L[i+6]-ax,fy=L[i+7]-ay,fz=L[i+8]-az,px=d.y*fz-d.z*fy,py=d.z*fx-d.x*fz,pz=d.x*fy-d.y*fx,det=ex*px+ey*py+ez*pz;if(abs(det)<1e-10)return false;const f=1/det,sx=p.x-ax,sy=p.y-ay,sz=p.z-az,u=(sx*px+sy*py+sz*pz)*f;if(u<0||u>1)return false;const qx=sy*ez-sz*ey,qy=sz*ex-sx*ez,qz=sx*ey-sy*ex,w=(d.x*qx+d.y*qy+d.z*qz)*f;if(w<0||u+w>1)return false;const r=(fx*qx+fy*qy+fz*qz)*f;return r>lo&&r<hi};
+    return A.grid={n:L.length/9,hit(p,d,lo,hi){let x=floor(p.x-o.x+R),y=floor(p.y-o.y+R),z=floor(p.z-o.z+R);const sx=d.x<0?-1:1,sy=d.y<0?-1:1,sz=d.z<0?-1:1,ix=abs(1/(d.x||1e-9)),iy=abs(1/(d.y||1e-9)),iz=abs(1/(d.z||1e-9)),fr=(v,s)=>{const f=v-floor(v);return s>0?1-f:f};let tx=fr(p.x-o.x,sx)*ix,ty=fr(p.y-o.y,sy)*iy,tz=fr(p.z-o.z,sz)*iz,t=0;
+      while(t<hi){if(x>=0&&y>=0&&z>=0&&x<W&&y<W&&z<W){const l=cells.get(id(x,y,z));if(l)for(const i of l)if(tri(i,p,d,lo,hi))return true}if(tx<ty&&tx<tz){t=tx;tx+=ix;x+=sx}else if(ty<tz){t=ty;ty+=iy;y+=sy}else{t=tz;tz+=iz;z+=sz}}return false}}}
   // the best few by score, then the first of them with nothing in the way
   const clearest=(l,see,n=14)=>{l.sort((a,b)=>b.sc-a.sc);let best=null;for(const c of l.slice(0,n)){const b=blocked(c.p,see(c),best?(c.sc-best.v)/1.5:9);if(!b)return c;if(!best||c.sc-b*1.5>best.v){c.v=c.sc-b*1.5;best=c}}return best};
   const okAt=P=>city().space(P.x,P.y,P.z)!=-2;
@@ -65,14 +73,12 @@ export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,
     if(best){q.x=A.S.x=best.x;q.z=A.S.z=best.z}}
 
   /* ---- the scenes */
-  const FX={
-    jet(){const q=A.at,c=city();
-      // people come to look: a ring of neighbours on free roof, facing the chalk line
-      A.hideHero=true;const n=small?4:8,taken=[q,...npcs().filter(n=>n.p.root.visible&&abs((n.p.S.y||0)-q.y)<1).map(n=>n.p.S)];let k=0,seed=c.seed%997;const R=()=>{seed=(seed*16807+11)%2147483647;return seed/2147483647};
-      for(let i=0;i<150&&k<n;i++){const a=(q.yaw||0)+PI+(R()-.5)*4.4,d=2.4+R()*3,p={x:q.x+sin(a)*d,z:q.z+cos(a)*d,y:q.y};c.collide(p,.28);const f=c.floorY(p.x,p.z,q.y);if(f===null||abs(f-q.y)>.2||taken.some(t=>hypot(t.x-p.x,t.z-p.z)<.62)||!sees(V(p.x,q.y+1.4,p.z),V(q.x,q.y+1.2,q.z),.3))continue;taken.push(p);
-        const l=k==0?hero().p.look:randomLook(R);if(k&&k<4){l.height=.88;l.build=0;l.beard=0}const e=extra(l,p.x,q.y,p.z,atan2(q.x-p.x,q.z-p.z));A.crowd=(A.crowd||[]).concat(e);k++}
-      {const g=add(new T.Group());g.position.set(q.x,q.y+.022,q.z);g.rotation.y=(q.yaw||0)+.06;const l=mesh(new T.PlaneGeometry(2.6,.045),mat([.86,.85,.80],.6,{transparent:true,alpha:.7}),0,0,.24,g);l.rotation.x=-PI/2}
-      const h0=CLIPS[A.clip]?.hold||8,hold=[h0,h0+HOLD],J=add(new T.Group()),dark=mat([.075,.062,.10],.35),belly=mat([.13,.105,.15],.35);J.visible=false;
+  // people come to look: neighbours on free floor in front of the actor, facing the middle of it
+  function ring(m,{from=2.4,to=5.4,arc=4.4,clip=null,you=true}={}){const q=A.at,c=city();const taken=[q,...npcs().filter(n=>n.p.root.visible&&abs((n.p.S.y||0)-q.y)<1).map(n=>n.p.S)];if(!A.hideHero)taken.push(hero().p.S);let k=0,seed=c.seed%997;const n=small?Math.ceil(m*.6):m,R=()=>{seed=(seed*16807+11)%2147483647;return seed/2147483647};
+      for(let i=0;i<170&&k<n;i++){const a=(q.yaw||0)+(R()-.5)*arc,d=from+R()*(to-from),p={x:q.x+sin(a)*d,z:q.z+cos(a)*d,y:q.y};c.collide(p,.28);const f=c.floorY(p.x,p.z,q.y);if(f===null||abs(f-q.y)>.2||taken.some(t=>hypot(t.x-p.x,t.z-p.z)<.62)||!sees(V(p.x,q.y+1.4,p.z),V(q.x,q.y+1.2,q.z),.3))continue;taken.push(p);
+        const l=k==0&&you?hero().p.look:randomLook(R);if(k&&k<4){l.height=.88;l.build=0;l.beard=0}const e=extra(l,p.x,q.y,p.z,atan2(q.x-p.x,q.z-p.z),{clip});if(clip)for(let j=0;j<k%4;j++)e.update(.13);A.crowd=(A.crowd||[]).concat(e);k++}return k}
+  // the plane goes over between hold[0] and hold[1], square to the shot of that kind
+  function plane(hold,kind,each){const J=add(new T.Group()),dark=mat([.075,.062,.10],.35),belly=mat([.13,.105,.15],.35);J.visible=false;
       const tube=(pts,m)=>{const o=mesh(new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(r,y)),14),m,0,0,0,J);o.rotation.x=PI/2;return o};tube([[0,-19],[.7,-17.5],[1.9,-12],[2.4,-6],[2.4,9],[1.7,14.5],[.8,17],[0,17.8]],dark);
       const wing=(pts,y,th=.35)=>{const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));const o=mesh(new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:false}),belly,0,y,0,J);o.rotation.x=PI/2;return o};
       for(const s of[1,-1]){wing([[0,7],[s*18.5,-4.5],[s*18.5,-6.6],[s*6,-2.2],[0,-2.6]],-1.1);wing([[0,-13.2],[s*7,-17.6],[s*7,-19],[0,-17.6]],.7,.25);for(const[x,z]of[[6.4,2.9],[11.6,-.6]]){const e=tube([[.55,-1.7],[1.05,-1],[1.15,.9],[.95,1.6],[0,1.5]],dark);e.position.set(s*x,-2.5,z)}}
@@ -81,7 +87,41 @@ export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,
       for(let i=0;i<22;i++)for(const s of[1,-1])mesh(new T.BoxGeometry(.05,.3,.24),mat([1,.82,.5],1),s*2.37,.45,8.5-i*.82,J);
       const S=small?.6:1;J.scale.setScalar(S);
       // it crosses square to the shot that looks up, just above the roofs
-      A.up.push((t,frozen)=>{const L=A.shots.find(x=>x.kind=='low')||A.shots[0],dx=L.s.t.x-L.s.p.x,dz=L.s.t.z-L.s.p.z,l=hypot(dx,dz)||1,ux=dx/l,uz=dz/l,px=uz,pz=-ux,far=44*S;J.rotation.y=atan2(px*.985+ux*-.17,pz*.985+uz*-.17);const k=frozen?.5:(t-hold[0]+.6)/(hold[1]-hold[0]+1.2);J.visible=k>0&&k<1;const w=(k-.5)*150*S;J.position.set(L.s.p.x+ux*(far-w*.17)+px*w,L.s.p.y+23*S-abs(k-.5)*1.5,L.s.p.z+uz*(far-w*.17)+pz*w);strobe.visible=(t*1.1)%1<.09;beacon.visible=(t*.9+.4)%1<.2;A.p.hold=frozen||t<hold[1];if(!A.clapped&&t>hold[1]+2){A.clapped=true;for(const p of A.crowd||[])if(CLIPS.clap)p.play('clap',true)}A.shake=frozen?0:.011*(1-abs(k*2-1))**1.5;});},
+      A.up.push((t,frozen)=>{const L=A.shots.find(x=>x.kind==kind)||A.shots[0],dx=L.s.t.x-L.s.p.x,dz=L.s.t.z-L.s.p.z,l=hypot(dx,dz)||1,ux=dx/l,uz=dz/l,px=uz,pz=-ux,far=44*S;J.rotation.y=atan2(px*.985+ux*-.17,pz*.985+uz*-.17);const k=frozen?.5:(t-hold[0]+.6)/(hold[1]-hold[0]+1.2);J.visible=k>0&&k<1;const w=(k-.5)*150*S;J.position.set(L.s.p.x+ux*(far-w*.17)+px*w,L.s.p.y+23*S-abs(k-.5)*1.5,L.s.p.z+uz*(far-w*.17)+pz*w);strobe.visible=(t*1.1)%1<.09;beacon.visible=(t*.9+.4)%1<.2;each?.(t,frozen);if(kind=='low'&&!A.clapped&&t>hold[1]+2){A.clapped=true;for(const p of A.crowd||[])if(CLIPS.clap)p.play('clap',true)}A.shake=frozen?0:.011*(1-abs(k*2-1))**1.5;});}
+  const free=(x,z,y,r=.26)=>{const p={x,z,y},f=city().floorY(x,z,y);city().collide(p,r);return hypot(p.x-x,p.z-z)<.03&&f!==null&&abs(f-y)<.2};
+  // on a roof the washing is in the way: they stand where there is room, for the scene only
+  const open_=()=>{if(A.at.y<2.8||room()>=0||city().space(A.at.x,A.at.y+.5,A.at.z)!=-1)return false;stand(8);A.moved=true;return true};
+  // the spot in the square from which most windows can be seen
+  function facade(){const q=A.at,c=city(),W=c.wins.map(w=>{const p=w.F.at(w.u,w.y,.05);return V(p[0],p[1],p[2])}).filter(p=>hypot(p.x-q.x,p.z-q.z)<17&&p.y>q.y+2.2);let w0=null;const P=V(),D=V(),t=V();
+      for(let i=0;i<60;i++){const a=i*2.4,r=.4+i*.075;P.set(q.x+sin(a)*r,q.y+1.0+(i%3)*.5,q.z+cos(a)*r);if(!okAt(P)||c.space(P.x,q.y+.6,P.z)>=0)continue;const v=W.filter(p=>sees(P,p,.5));for(let k=0;k<16;k++)for(const e of[.42,.62,.8]){D.set(sin(k*PI/8)*cos(e),sin(e),cos(k*PI/8)*cos(e));let sc=0;for(const p of v){t.copy(p).sub(P);const l=t.length();if(t.dot(D)/l>.86)sc+=min(1,5/l)}sc-=max(0,2.5-c.clear(P,D,2.5))*1.5;if(!w0||sc>w0.sc)w0={sc,p:P.clone(),t:P.clone().addScaledVector(D,6),fov:cam.aspect<1?78:66}}}return w0&&w0.sc>1?w0:null}
+  const FX={
+    // an old conductor on the step, a pace and a half from the watchman
+    son(){const q=A.at,c=city(),y=q.yaw||0;let b=null;for(let i=0;i<32;i++)for(const d of[1.5,1.8,1.3,2.1]){const a=y+(i%2?-1:1)*floor((i+1)/2)*PI/16,x=q.x+sin(a)*d,z=q.z+cos(a)*d;if(!free(x,z,q.y)||!sees(V(x,q.y+1.4,z),V(q.x,q.y+1.4,q.z),.3)||npcs().some(n=>n.p.S!==A.S&&abs((n.p.S.y||0)-q.y)<1&&hypot(n.p.S.x-x,n.p.S.z-z)<.6))continue;const sc=cos(a-y)-abs(d-1.6);if(!b||sc>b.sc)b={sc,x,z,a}}if(!b)return;
+      A.hideHero=true;A.yaw=A.S.yaw=q.yaw=b.a;const old=A.p.look,e=extra({sex:0,build:3,height:1.0,face:old.face,skin:old.skin,hair:1,hairC:6,top:1,shirt:3,sleeves:1,legs:1,pants:3,feet:1,shoes:3,outer:1,outerC:3,hat:3,hatC:3,beard:0},b.x,q.y,b.z,b.a+PI,{room:room()});
+      const at={x:(q.x+b.x)/2,y:q.y,z:(q.z+b.z)/2},two=(D,ups,fov)=>find(at,1.62,b.a+PI/2,{D,ups,look:.8,front:.05,side:.3,fov,need:[V(q.x,q.y+1.5,q.z),V(b.x,q.y+1.5,b.z)]}),L=()=>two([2.5,2.1,1.7,1.4],[1.1,.8,1.4],54)||two([1.2,1.0,.8],[1.5,1.8],66);A.custom={low:()=>L()||shot('wide')};
+      A.up.push((t,fr)=>{if(!fr&&t>6.5&&!A.said){A.said=true;e.play('nod')}})},
+    // the meeting itself is there already (hours.js); if it is not, a few people are
+    meeting(){A.hideHero=true;at(12);const q=A.at,m=npcs().filter(n=>n.p!==A.p&&n.p.root.visible&&hypot(n.p.S.x-q.x,n.p.S.z-q.z)<6.5).length;if(m<7)ring(8-m,{you:false});A.up.push((t,fr)=>{if(!fr&&t>10&&!A.rung){A.rung=true;A.p.play('nod')}})},
+    // the inspector counts windows: first the windows, all of them, then the inspector
+    dark(){at(21);const q=A.at,c=city(),y=q.yaw||0;A.hideHero=true;let b=null;for(let i=0;i<32;i++)for(const d of[1.6,2,2.5,3]){const a=y+(i%2?-1:1)*floor((i+1)/2)*PI/16,x=q.x+sin(a)*d,z=q.z+cos(a)*d;if(!free(x,z,q.y)||npcs().some(n=>n.p.S!==A.S&&abs((n.p.S.y||0)-q.y)<1&&hypot(n.p.S.x-x,n.p.S.z-z)<.8))continue;let open=0;for(let k=0;k<8;k++)open+=min(c.clear(V(x,q.y+1.5,z),d0.set(sin(k*PI/4),0,cos(k*PI/4)),3),3);const sc=open/8+cos(a-y)*.4;if(!b||sc>b.sc)b={sc,x,z}}
+      const w0=facade();
+      const e=b&&extra({sex:0,build:1,height:1.03,face:0,skin:2,hair:1,hairC:0,top:1,shirt:1,sleeves:1,legs:1,pants:3,feet:1,shoes:3,outer:1,outerC:7,hat:0,beard:0},b.x,q.y,b.z,atan2(q.x-b.x,q.z-b.z)+1.2,{clip:'write'});A.custom={high:()=>w0||shot('wide')};if(e)A.custom.face=()=>find({x:b.x,y:q.y,z:b.z},1.66,e.S.yaw,{D:[1.45,1.25,1.05],ups:[1.6,1.75],look:.84,front:1.2,fov:46})||shot('wide');
+      A.up.push((t,fr)=>dim(fr?1:ss(.8,3.6,t)));A.end=()=>dim(0)},
+    // forty people in their good clothes, and one of them with a tray
+    names(){A.hideHero=true;at(20.8);const mei=npcs().find(n=>n.id=='meifong')?.p.look;ring(14,{from:1.7,to:5.6,you:false});const e=(A.crowd||[])[0];if(!e||!mei)return;e.set({...mei});e.play('carry',true);const S=e.S;S.look=0;A.custom={face:()=>find({x:S.x,y:S.y,z:S.z},1.6,S.yaw,{D:[1.6,1.35,1.15],ups:[1.5,1.7],look:.8,front:1.2,fov:46})||shot('wide')}},
+    // a window for every name
+    windows(){A.hideHero=true;at(20.8);const w0=facade();if(!w0)return false;const n=9;A.custom={high:()=>w0};A.up.push((t,fr)=>{const k=fr?1:clamp((t-1.6)/6.4,0,1);dim(1-floor(k*n)/n,true)});A.end=()=>dim(0)},
+    letter(){A.up.push((t,fr)=>{if(fr)return;A.S.look=0})},
+    // one ring of the bell, and people of every age look at their hands
+    bell(){A.hideHero=true;ring(8,{from:1.7,to:4.6});A.up.push((t,fr)=>{if((fr||t>3.6)&&!A.hands){A.hands=true;for(const p of A.crowd||[]){p.play('hands');if(fr)for(let i=0;i<8;i++)p.update(.12)}}})},
+    last(){A.hideHero=true;at(18.98);open_();ring(8,{from:1.6});plane([6.4,12.4],'high',(t,fr)=>{const h=fr||t>6&&t<12;for(const e of A.cast)e.p.hold=h&&(e.p.c?.t??1)>.8});let up=false;A.up.push((t,fr)=>{if(!up&&(fr||t>4.6)){up=true;for(const p of A.crowd||[]){p.play('up');if(fr)for(let i=0;i<9;i++)p.update(.12)}}});
+      const q=A.at;A.custom={high:()=>find(q,A.h,q.yaw||0,{D:[3.9,3.4,2.9,2.4,1.9],ups:[.45,.8,1.1],look:.98,front:.15,side:.9,sky:26,fov:66})||shot('wide')}},
+    note(){let up=false;const s=hero().p.S,h0=[s.x,s.z,s.yaw];if(open_()){const q=A.at,y=q.yaw||0;for(let i=0;i<24;i++){const a=y+(i%2?-1:1)*floor((i+1)/2)*PI/12,x=q.x+sin(a)*1.3,z=q.z+cos(a)*1.3;if(!free(x,z,q.y))continue;s.x=x;s.z=z;s.yaw=a+PI;A.yaw=A.S.yaw=q.yaw=a;break}}ring(6,{from:1.5,to:4.2,you:false});A.up.push((t,fr)=>{if(!up&&(fr||t>3.7)){up=true;for(const p of[...(A.crowd||[]),hero().p]){p.play('up');if(fr)for(let i=0;i<9;i++)p.update(.12)}}});A.end=()=>{hero().p.play(null);[s.x,s.z,s.yaw]=h0}},
+    jet(){const q=A.at,c=city();
+      // people come to look: a ring of neighbours on free roof, facing the chalk line
+      A.hideHero=true;{const y=q.yaw||0;q.yaw=y+PI;ring(8);q.yaw=y}
+      {const g=add(new T.Group());g.position.set(q.x,q.y+.022,q.z);g.rotation.y=(q.yaw||0)+.06;const l=mesh(new T.PlaneGeometry(2.6,.045),mat([.86,.85,.80],.6,{transparent:true,alpha:.7}),0,0,.24,g);l.rotation.x=-PI/2}
+      const h0=CLIPS[A.clip]?.hold||8,hold=[h0,h0+HOLD];plane(hold,'low',(t,fr)=>{A.p.hold=fr||t<hold[1]})},
     plate(){const c=city(),pl=c.places.A3?.at||A.at&&[A.at.x,A.at.y,A.at.z],lv=3,y=lv*2.8,N=Math.sqrt(c.solid.length),I=(i,j)=>j*N+i;let best=null;
       const free=(i,j)=>i>0&&j>0&&i<N-1&&j<N-1&&!c.solid[I(i,j)]&&!(c.cover[I(i,j)]&&c.covH[I(i,j)]>=lv)&&![...[c.bridge.get(I(i,j))]].some(b=>b&&abs(max(b.h0,b.h1)-lv)<1.6),wall=(i,j)=>i>=0&&j>=0&&i<N&&j<N&&c.solid[I(i,j)]&&c.topH(I(i,j))>lv;
       const all=[];for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++)for(const ax of[0,1]){const[a,b]=ax?[0,1]:[1,0];if(!free(i,j)||!wall(i+a,j+b)||!wall(i-a,j-b))continue;for(const s of[1,-1]){let m=0;while(m<3&&free(i+b*s*(m+1),j+a*s*(m+1)))m++;if(m<1)continue;const X=(i+.5)*2.8,Z=(j+.5)*2.8;for(const[D,w,v]of[[3.5,-.25,1.75],[3.5,.3,2.1],[2.7,-.2,1.75],[2.7,.2,1.3],[2.2,0,1.8]]){if(D>m*2.8+1)continue;const p=V(X+a*w+b*s*D,y+v,Z+b*w+a*s*D);if(okAt(p))all.push({sc:-hypot(X-pl[0],Z-pl[2])*.12+D*.3,p,X,Z,a,b,s,m})}}}
@@ -134,7 +174,7 @@ export function createStage({scene,cam,city,npcs,hero,people,rpg,settings,story,
       if(A.shots.some(x=>!x.s))throw Error('no shot for '+(q.fx||q.clip))}catch(e){console.error(e);drop();return false}
     A.len=A.frozen?5.5:q.secs||A.shots.reduce((t,x)=>t+x.secs,0);A.caps=typeof q.cap=='string'?[[0,q.cap]]:q.cap||[];if(!A.noActor&&A.clip){const name=A.frozen&&A.clip=='solo'?'overhead':CLIPS[A.clip]?A.clip:FALL[A.clip]||null;if(name){p.play(name,A.clip=='solo'?false:A.cue.clip&&cue.clip?undefined:true);A.playing=true;if(A.frozen){p.hold=true;for(let i=0;i<24;i++)p.update(.35)}}}A.auto=p.auto;p.auto=false;
     if(cue.once)rpg.g.setFlag('staged_'+(cue.fx||cue.clip));el.hidden=false;born=performance.now();cap.textContent='';requestAnimationFrame(()=>el.classList.add('on'));api.on=true;return true}
-  function drop(){const a=A;A=null;if(!a)return null;for(const e of a.cast)scrap(e.p);a.g.traverse(o=>{o.geometry?.dispose();if(o.material&&!blobMat(o))o.material.dispose()});a.g.removeFromParent();a.S.yaw=a.yaw0;a.p.hold=false;a.p.auto=a.auto;if(a.moved){a.S.x=a.x0;a.S.z=a.z0}return a}
+  function drop(){const a=A;A=null;if(!a)return null;a.end?.();for(const e of a.cast)scrap(e.p);a.g.traverse(o=>{o.geometry?.dispose();if(o.material&&!blobMat(o))o.material.dispose()});a.g.removeFromParent();a.S.yaw=a.yaw0;a.p.hold=false;a.p.auto=a.auto;if(a.moved){a.S.x=a.x0;a.S.z=a.z0}return a}
   // the round shadows share one geometry and material with the rest of the city
   const blobMat=o=>o.material.isMeshBasicMaterial;
   function finish(){const a=A;if(!a)return;api.on=false;if(a.playing)a.p.play(null);drop();el.classList.remove('on');el.hidden=true;try{onEnd()}finally{a.done?.()}}

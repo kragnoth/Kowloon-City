@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {dress} from './greebles.js';
 import {dressMaterials} from './walls.js';
-const {sin,cos,PI,abs,min,max,hypot,floor}=Math;
+const {sin,cos,PI,abs,min,max,hypot,floor}=Math,round_=Math.round;
 export const C=2.8, H=2.8, N=32, BID=100000;
 export const HOUSES=['Lucky Court','Fook On House','Jade Mansion'];
 const HOUSE_ZH=['福樂樓','福安樓','翠玉大廈'];
@@ -32,8 +32,12 @@ export async function signTexture(){
   HOUSES.forEach((n,i)=>{const X=i*341;x.fillStyle='#234b45';x.fillRect(X,916,340,106);x.strokeStyle='#d8b45a';x.lineWidth=5;x.strokeRect(X+7,923,326,92);x.fillStyle='#f0d9a0';x.font=F(44);x.fillText(HOUSE_ZH[i],X+170,952);x.font='700 34px "Barlow Condensed",sans-serif';x.fillText(n,X+170,995)});
   const t=new T.CanvasTexture(c);t.flipY=false;t.colorSpace=T.NoColorSpace;return t}
 
-export function generate(seed,mats){dressMaterials(mats);for(let k=0;k<40;k++){const c=attempt(seed,k,mats);if(c)return c}throw Error('no city for seed '+seed)}
-function attempt(seed,tryNo,mats){
+// what the hour does to outdoor light, for whoever asks ambient(); hours.js keeps it up to date
+export const DAY={sky:[1,1,1]};
+// gen: which generation walks here. The streets and houses stay; paint, signs, stock and pipes move on
+export function generate(seed,mats,gen=1){dressMaterials(mats);for(let k=0;k<40;k++){const c=attempt(seed,k,mats,gen);if(c)return c}throw Error('no city for seed '+seed)}
+function attempt(seed,tryNo,mats,gen=1){
+  const age=max(0,gen-1),GR=rng(seed*3+age*1777+11),ageing=(i,n)=>age?(i+1+(age*5+i*3)%(n-1))%n:i,wins=[];
   let R=rng(seed+tryNo*7919);const solid=new Uint8Array(N*N).fill(1),cover=new Uint8Array(N*N),blk=new Int16Array(N*N).fill(-1),room=new Int16Array(N*N).fill(-1);
   const I=(x,z)=>z*N+x,inb=(x,z)=>x>=0&&z>=0&&x<N&&z<N;
   /* ---- plan: split the plot with alleys until the blocks are small */
@@ -50,7 +54,7 @@ function attempt(seed,tryNo,mats){
   const seen=new Uint8Array(N*N),q=[[m,m-1]];seen[I(m,m-1)]=1;while(q.length){const[x,z]=q.pop();for(const[a,b]of DIR){const i=I(x+a,z+b);if(inb(x+a,z+b)&&!solid[i]&&!seen[i]){seen[i]=1;q.push([x+a,z+b])}}}
   for(let i=0;i<N*N;i++)if(!seen[i])solid[i]=1;
   const PAL=[[1,.97,.9],[.86,.94,.9],[1,.86,.76],[.94,.9,.78],[.8,.86,.92],[.98,.92,.84],[.84,.9,.82]],info=[];
-  const SR=rng(seed+777),SKIN=()=>1+SR.p([0,0,1,1,2,3,3,4,4,5,6,7])+8*SR.p([0,0,1,1,2]);blocks.forEach((b,i)=>{info.push({skin:SKIN(),h:R.c(.3)?5:R.i(7,10),t:R.p(PAL),sk:R.c(.5)});for(let z=b[1];z<b[3];z++)for(let x=b[0];x<b[2];x++)blk[I(x,z)]=i});info.push({skin:5+8,h:11,t:PAL[0],sk:false});
+  const SR=rng(seed+777),SKIN=()=>1+SR.p([0,0,1,1,2,3,3,4,4,5,6,7])+8*SR.p([0,0,1,1,2]);blocks.forEach((b,i)=>{info.push({skin:SKIN(),h:R.c(.3)?5:R.i(7,10),t:R.p(PAL),sk:R.c(.5)});if(age){const q=info[i],a=GR(),b=GR.p(PAL),k=GR.i(1,8),m=GR.p([0,0,1,1,2]);if(a<.7)q.t=b.map(v=>min(1.12,v*1.08));if(a<.55)q.skin=k+8*m}for(let z=b[1];z<b[3];z++)for(let x=b[0];x<b[2];x++)blk[I(x,z)]=i});info.push({skin:5+8,h:11,t:PAL[0],sk:false});
   const B=(x,z)=>info[inb(x,z)&&blk[I(x,z)]>=0?blk[I(x,z)]:info.length-1];
   const inSq=(x,z)=>x>=sq[0]-1&&x<=sq[2]&&z>=sq[1]-1&&z<=sq[3];
   // upper floors that bridge the alley and turn it into a tunnel
@@ -59,7 +63,7 @@ function attempt(seed,tryNo,mats){
   /* ---- climbable houses: a lobby on the alley, a stairwell behind it, and a corridor with flats on every floor */
   const iv=new Map(),K=(f,k)=>f*1024+k,houses=[],taken=new Set(),stairOf=new Map(),rooms=[];
   const roomRec=o=>{const id=rooms.length,F=frame(o.cx,o.cz,o.d,o.level*H),[a,b]=DIR[o.d],D=o.depth*C-.12,p=F.at(1.4,0,0);
-    rooms.push({id,F,D,door:[p[0],p[2]],nx:F.nx,nz:F.nz,sign:-1,house:-1,seed:seed*13+id*101+7,...o,cells:Array.from({length:o.depth},(_,k)=>I(o.cx-a*k,o.cz-b*k))});for(const c of rooms[id].cells){iv.set(K(o.level,c),{t:'room',id,b:o.house??-1});if(o.level==0)room[c]=id}return rooms[id]};
+    rooms.push({id,F,D,door:[p[0],p[2]],nx:F.nx,nz:F.nz,sign:-1,house:-1,seed:seed*13+id*101+7+age*4001,...o,cells:Array.from({length:o.depth},(_,k)=>I(o.cx-a*k,o.cz-b*k))});for(const c of rooms[id].cells){iv.set(K(o.level,c),{t:'room',id,b:o.house??-1});if(o.level==0)room[c]=id}return rooms[id]};
   blocks.forEach((b,bi)=>{let best=null;const mine=(x,z)=>inb(x,z)&&solid[I(x,z)]&&blk[I(x,z)]==bi;
     for(let z=b[1];z<b[3];z++)for(let x=b[0];x<b[2];x++)for(let d=0;d<4;d++){const[a,c]=DIR[d];if(!mine(x,z)||!mine(x-a,z-c)||!inb(x+a,z+c)||solid[I(x+a,z+c)]||!seen[I(x+a,z+c)])continue;
       const cor=[[x,z]],px=c,pz=a;for(const s of[1,-1])for(let k=1;k<=3;k++){if(!mine(x+px*s*k,z+pz*s*k))break;cor.push([x+px*s*k,z+pz*s*k])}
@@ -117,7 +121,7 @@ function attempt(seed,tryNo,mats){
   // place a ready-made part: u right, v up, n out of the wall, in the frame F
   const stamp=(F,g,{u=0,v=0,n=0,rot=0,s=1,t=null,glow:gl=0}={})=>{if(!g)return;const o=F.at(0,0,0),e=[F.at(1,0,0),F.at(0,1,0),F.at(0,0,1)].map(q=>q.map((w,i)=>w-o[i])),c=cos(rot)*s,k=sin(rot)*s,m=F.at(u,v,n);
     for(const q of g.parts){const b=bat(q.mt,m[0],m[2]),i0=b.p.length/3,N_=q.p.length/3;for(let i=0;i<N_;i++){const a=q.p[i*3],y=q.p[i*3+1],z=q.p[i*3+2]*s,A_=u+a*c-y*k,B_=v+a*k+y*c,P=F.at(A_,B_,n+z),nx=q.n[i*3],ny=q.n[i*3+1],nz=q.n[i*3+2],X_=(nx*c-ny*k)/s,Y_=(nx*k+ny*c)/s;b.p.push(...P);for(let j=0;j<3;j++)b.n.push(e[0][j]*X_+e[1][j]*Y_+e[2][j]*nz);b.u.push(q.u[i*2],q.u[i*2+1]);const T_=q.t||[1,1,1];b.t.push(...(t?T_.map((w,j)=>w*t[j]):T_));b.g.push(max(gl,q.glow||0));b.r.push(rm);b.s.push(0)}for(const i of q.ix)b.ix.push(i0+i)}};
-  const deco=(fn,F,o)=>{if(!dress||!dress[fn])return;const f=rng(floor(abs(F.ox??0)*131+abs(F.oz??0)*717+(o.level||0)*53+(F.d||0)*7+seed*3)+fn.length),s0=tint;tint=[1,1,1];dress[fn]({F,R:f,C,H,seed,...o,stamp:(g,q)=>stamp(o.F||F,g,q),stampOn:(X_,g,q)=>stamp(X_,g,q),light:(u,v,n,c,r,k)=>light((o.F||F).at(u,v,n),c,r,k),solid:(u0,n0,u1,n1,h=1)=>{const X_=o.F||F,a=X_.at(u0,0,n0),b=X_.at(u1,0,n1);addC(a[0],a[2],b[0],b[2],a[1],a[1]+h)}});tint=s0};
+  const deco=(fn,F,o)=>{if(!dress||!dress[fn])return;const f=rng(floor(abs(F.ox??0)*131+abs(F.oz??0)*717+(o.level||0)*53+(F.d||0)*7+seed*3)+fn.length+(o.named?0:age*911)),s0=tint;tint=[1,1,1];dress[fn]({F,R:f,C,H,seed,...o,stamp:(g,q)=>stamp(o.F||F,g,q),stampOn:(X_,g,q)=>stamp(X_,g,q),light:(u,v,n,c,r,k)=>light((o.F||F).at(u,v,n),c,r,k),solid:(u0,n0,u1,n1,h=1)=>{const X_=o.F||F,a=X_.at(u0,0,n0),b=X_.at(u1,0,n1);addC(a[0],a[2],b[0],b[2],a[1],a[1]+h)}});tint=s0};
   const inner=(F,o=.02)=>({...F,at:(u,v,n)=>F.at(C-u,v,-o-n)});
   const GD=k=>[(k%8*128+2)/1024,((k>>3)*128+2)/512,(k%8*128+126)/1024,((k>>3)*128+126)/512],CL=()=>GD(R.i(0,15));
   const bulb=(p,c)=>{const F={at:(u,v,n)=>[p[0]+u,p[1]+v,p[2]+n]};pure(c.map(v=>.6+v*.5),()=>lum(1.6,()=>box(F,0,-.05,-.07,-.05,.05,.07,.05,[.4,.4,.42,.42])))};
@@ -130,7 +134,7 @@ function attempt(seed,tryNo,mats){
   const hole=(F,y,u0,v0,u1,v1,dp)=>{wall(F,0,y,u0,y+H,0,1,2);wall(F,u1,y,C,y+H,0,1,2);wall(F,u0,y,u1,y+v0);wall(F,u0,y+v1,u1,y+H);const a=F.at,r=wuv(F,0,0,dp,v1-v0);withT([.7,.7,.7],()=>{
     quad(0,a(u0,y+v0,0),a(u0,y+v0,-dp),a(u0,y+v1,-dp),a(u0,y+v1,0),r);quad(0,a(u1,y+v0,-dp),a(u1,y+v0,0),a(u1,y+v1,0),a(u1,y+v1,-dp),r);quad(0,a(u0,y+v0,0),a(u1,y+v0,0),a(u1,y+v0,-dp),a(u0,y+v0,-dp),r);quad(0,a(u0,y+v1,-dp),a(u1,y+v1,-dp),a(u1,y+v1,0),a(u0,y+v1,0),r)})};
   const W=[[0,[80,45,176,208],1.0,1.62],[2,[80,58,176,212],1.05,1.6],[3,[66,48,188,200],1.3,1.5]];
-  const win=(F,y,k,on,u=C/2)=>{const[t,b,w,h]=W[k],u0=u-w/2,u1=u+w/2,v0=.72;hole(F,y,u0,v0,u1,v0+h,.16);
+  const win=(F,y,k,on,u=C/2)=>{const lv_=round_(y/H);if(lv_>0&&lv_<4)wins.push({F,y,k,u,lv:lv_});const[t,b,w,h]=W[k],u0=u-w/2,u1=u+w/2,v0=.72;hole(F,y,u0,v0,u1,v0+h,.16);
     lum(on?.95:0,()=>pan(F,1,u0,y+v0,u1,y+v0+h,-.16,on?lit(t,b):tile(t,b)));
     if(k==0){const s=tile(0,[24,45,76,207]),s2=tile(0,[180,45,232,207]);if(R.c(.75)){box(F,1,u0-.52,y+v0,0,u0-.02,y+v0+h,.05,s);box(F,1,u1+.02,y+v0,0,u1+.52,y+v0+h,.05,s2)}box(F,1,u0-.15,y+v0-.13,0,u1+.15,y+v0,.16,tile(0,[62,208,194,224]))}
     if(k==1){box(F,1,u0-.2,y+v0+h,0,u1+.2,y+v0+h+.2,.16,tile(2,[48,20,208,50]));box(F,1,u0-.2,y+v0-.14,0,u1+.2,y+v0,.15,tile(2,[54,216,208,236]))}};
@@ -171,7 +175,7 @@ function attempt(seed,tryNo,mats){
     if(info[bi].sk)for(const[u0,u1]of[[0,dl-.1],[dr+.1,C]])pan(F,2,u0,0,u1,.42,.012,tr('mosaic',(u1-u0)/3.4));
     if(sg>=0){hsign(F,2.36,sg);if(R.c(.5))awning(F,H+.45)}else{if(R.c(.4))awning(F,2.75,.7);const p=a(dr+.35,2.2,.16);bulb(p,[1,.7,.35]);light(a(dr+.35,2.2,.4),[1,.62,.3],4.2,.8)}
     light(a((dl+dr)/2,1.2,.7),[1,.75,.45],3,.5)}
-  function inside(q){const{id,F,D,kind,depth}=q,a=F.at;R=rng(q.seed);
+  function inside(q){const{id,F,D,kind,depth}=q,a=F.at;R=rng(q.seed-(q.place?age*4001:0));
     rm=id;const green=kind=='clinic'||kind=='workshop'||R.c(.35),wu=green?IN.green:IN.paper;tint=[1,1,1];
     const wl=(p,q)=>quad(1,p,q,[q[0],p[1]+hh,q[2]],[p[0],p[1]+hh,p[2]],A(...wu),3,3);
     for(let k=0;k<depth;k++){const n0=-.12-k*(D-.12)/depth,n1=-.12-(k+1)*(D-.12)/depth;wl(a(w0,0,n0),a(w0,0,n1));wl(a(w1,0,n1),a(w1,0,n0));
@@ -207,7 +211,7 @@ function attempt(seed,tryNo,mats){
   // the named shops sit in the nearest suitable rooms to the square
   const gr=[...ground.values()].sort((p,q)=>hypot(p.cx-sqx,p.cz-sqz)-hypot(q.cx-sqx,q.cz-sqz)),deep=gr.filter(r=>r.depth>1),named={};
   if(deep.length<5)return null;[['tea','tea',0],['pharmacy','shop',3],['hardware','workshop',10],['clinic','clinic',1],['pawn','shop',8]].forEach(([p,k,s],i)=>{const r=deep[i];r.kind=k;r.sign=s;r.place=p;named[p]=r});
-  for(const r of gr)if(!r.place&&r.kind!='flat')r.sign=R.p(SGN[r.kind]);
+  for(const r of gr)if(!r.place&&r.kind!='flat'){const l=SGN[r.kind],s=R.p(l);r.sign=l[ageing(l.indexOf(s),l.length)]}
   for(const[x,z,d]of order){const s=I(x,z),[a,b]=DIR[d];if(!solid[s]&&!cover[s])continue;const bi=blk[s]>=0?blk[s]:info.length-1;let any=false;skin=info[bi].skin;
     const F=frame(x,z,d),top=solid[s]?B(x,z).h:7,style=R();
     for(let f=0;f<top;f++){if(!isS(x,z,f)||isS(x+a,z+b,f))continue;const y=f*H;tint=info[bi].t;any=true;
@@ -216,7 +220,7 @@ function attempt(seed,tryNo,mats){
         const hs=houses.find(h=>h.lobby==s&&h.d==d);if(hs){wall(F,0,0,dl,H,0,1,2);wall(F,dr,0,C,H,0,1,2);wall(F,dl,dh,dr,H);jambs(F);
           if(hs.name){const X=hs.sign*341;pure([1,1,1],()=>lum(1.1,()=>pan(F,4,.45,2.32,2.35,2.78,.12,[(X+2)/1024,918/1024,(X+338)/1024,1020/1024])));box(F,2,.42,2.3,0,2.38,2.8,.11,tr('wood',.6),tr('wood',.05));light(F.at(1.4,2.2,.8),[1,.82,.5],5.5,1.1)}
           const p=F.at(dr+.35,2.0,.16);bulb(p,[.7,1,.85]);light(F.at(dr+.35,2.0,.4),[.6,1,.8],4,.8);deco('wall',F,{F:frame(x,z,d,0),kind:'lobby',sign:!!hs.name,level:0,covered:!!cover[I(x+a,z+b)]});continue}
-        const k=R();if(k<.2){const t=R.p([10,11]);wall(F,0,0,C,H,0,2,2);pan(F,1,.3,0,2.5,2.2,.02,tile(t,[36,52,222,244]));box(F,1,.2,2.12,0,2.6,2.5,.3,tile(t,[22,16,234,54]));if(R.c(.6))hsign(F,2.55,R.i(0,15),.5,2.3)}
+        const k=R();if(k<.2){const t=R.p([10,11]);wall(F,0,0,C,H,0,2,2);pan(F,1,.3,0,2.5,2.2,.02,tile(t,[36,52,222,244]));box(F,1,.2,2.12,0,2.6,2.5,.3,tile(t,[22,16,234,54]));if(R.c(.6))hsign(F,2.55,ageing(R.i(0,15),16),.5,2.3)}
         else if(k<.36){const t=R.p([12,13]),on=R.c(.6);wall(F,0,0,C,H,0,2,2);lum(on?.9:0,()=>box(F,1,.1,0,0,2.7,2.7,.1,on?lit(t,[4,16,250,250]):tile(t,[4,16,250,250]),tr('wood',.03)));if(on)light(F.at(C/2,1.3,.8),[1,.66,.32],4,.7);if(R.c(.5))awning(F,3)}
         else if(k<.46){wall(F,0,0,C,H,0,2,2);box(F,1,.85,.7,0,2.05,1.9,.14,tile(14,[36,36,220,222]),tile(14,[36,36,60,222]))}
         else if(k<.6){wall(F,0,0,C,H,0,2,2);box(F,1,.75,.9,0,1.95,2.15,.18,tile(15,[52,46,206,210]),tile(15,[60,60,90,200]));for(const u of[.95,1.2,1.6])tube(F.at(u,2.1,.07),F.at(u,H,.07),.03,'gutter',.3,5)}
@@ -227,7 +231,7 @@ function attempt(seed,tryNo,mats){
       }else{const on=R.c(.42);if(f>=6){R.c(.35)?wall(F,0,y,C,y+H):(wall(F,0,y,C,y+H),lum(on?.95:0,()=>{const t=R.p([0,1,2,3]);const b=[[20,28,236,244],[40,12,220,240],[44,16,212,240],[50,30,206,216]][t];pan(F,1,.4,y+.3,2.4,y+2.35,.02,on?lit(t,b):tile(t,b))}))}
         else{const k=R();if(k<.2)win(F,y,0,on);else if(k<.38)win(F,y,1,on);else if(k<.5)win(F,y,2,on);else if(k<.73)cage(F,y,on);else if(k<.9)bump(F,y,on);else wall(F,0,y,C,y+H);deco('wall',F,{F:frame(x,z,d,y),kind:k<.5?'window':k<.73?'cage':k<.9?'bump':'blank',level:f,covered:false});
           if(R.c(.3))ac(F,y+.06,R.r(.05,1.9));
-          if(f<4&&R.c(.13))vsign(F,y+R.r(-.2,.2),R.i(0,9),R.p([.12,C-.12]))}}
+          if(f<4&&R.c(.13))vsign(F,y+R.r(-.2,.2),ageing(R.i(0,9),10),R.p([.12,C-.12]))}}
       if(f&&f%2==0)box(F,2,0,y-.12,0,C,y+.1,.09,tr('ledge',.9,x*.9+z*.9),tr('ledge',.05));
     }
     if(any&&solid[s]){ // plumbing runs the height of the building
@@ -313,8 +317,8 @@ function attempt(seed,tryNo,mats){
   batch=batch0;for(const[x,z,h,k]of later)deco('roof',{ox:x*C,oz:z*C},{F:L((x+.5)*C,(z+.5)*C,0,h*H),level:h,free:k>=.7&&!nearPlace((x+.5)*C,(z+.5)*C,h*H),edges:DIR.map(([a,b],d)=>{const j=I(x+a,z+b);return topH(j)<h?{F:inner(frame(x,z,d,h*H),.17)}:null}).filter(Boolean)});batch0=batch;
   /* ---- interiors above the street are built when you come near */
   const IW=(F,u0,v0,u1,v1,n,uv,mt=5,s=1,t=2)=>quad(mt,F.at(u1,v0,n),F.at(u0,v0,n),F.at(u0,v1,n),F.at(u1,v1,n),uv,s,t);
-  const G6=(u0,v0,u1,v1)=>X5(6,u0/C*512,512-v1/hh*512,u1/C*512,512-v0/hh*512);
-  function floorLevel(h,f){const id=BID+h.i*16+f,y=f*H,cells=f==h.h?[]:f?h.cor:[[h.x,h.z]],[a,b]=DIR[h.d];R=rng(seed*7+h.i*331+f*17);rm=id;tint=[1,1,1];
+  let tidy=false;const G6=(u0,v0,u1,v1)=>X5(tidy?0:6,u0/C*512,512-v1/hh*512,u1/C*512,512-v0/hh*512);
+  function floorLevel(h,f){const id=BID+h.i*16+f,y=f*H,cells=f==h.h?[]:f?h.cor:[[h.x,h.z]],[a,b]=DIR[h.d];R=rng(seed*7+h.i*331+f*17);rm=id;tidy=age>0&&f==0&&h.place=='A';tint=tidy?[1.12,1.14,1.1]:[1,1,1];if(tidy){const F=frame(h.x,h.z,h.d);light(F.at(1.4,2.2,-1.4),[.8,.95,.9],5,.8)}
     cells.forEach(([x,z],ci)=>{const x0=x*C,z0=z*C,mx=x0+C/2,mz=z0+C/2;
       quad(5,[x0,y+.004,z0+C],[x0+C,y+.004,z0+C],[x0+C,y+.004,z0],[x0,y+.004,z0],X5(7),2);quad(1,[x0,y+hh,z0],[x0+C,y+hh,z0],[x0+C,y+hh,z0+C],[x0,y+hh,z0+C],A(...IN.ceil),2);
       const cc=ci%2&&f?null:R.p([[1,.8,.52],[.75,1,.86],[1,.72,.42]]);if(cc){const p=[mx,y+hh-.16,mz];bulb(p,cc);light(p,cc,5.4,1.25)}
@@ -330,6 +334,7 @@ function attempt(seed,tryNo,mats){
         if(d!=h.d&&R.c(.6)){tube(F.at(0,hh-.14,-.1),F.at(C,hh-.14,-.1),.045,'pipe',1.1,5);tube(F.at(0,hh-.27,-.08),F.at(C,hh-.27,-.08),.025,'gutter',1.1,4)}});
       if(ci==0){const F=h.SF;pure([1,1,1],()=>lum(.7,()=>pan({at:(u,v,n)=>F.at(u,y+v,n)},4,1.15,hh-.42,1.65,hh-.06,.02,[(f*100+3)/1024,407/1024,(f*100+97)/1024,505/1024])))}
       if(R.c(.35)&&ci){const sx=mx+a*.9,sz=mz+b*.9;R.c(.5)?crate(sx,sz,.2,0,y):stool(sx,sz,1,y)}});
+    tidy=false;tint=[1,1,1];
     // stairwell for this level
     if(f<h.h){const F=h.SF,Q=(u,v,p)=>F.at(u,y+v,-p),SG=(u0,u1)=>[u0,u1],st=X5(5),wl=(p,q)=>{quad(5,p,q,[q[0],q[1]+hh,q[2]],[p[0],p[1]+hh,p[2]],X5(6),2,3);quad(5,[p[0],p[1]+hh,p[2]],[q[0],q[1]+hh,q[2]],[q[0],q[1]+H,q[2]],[p[0],p[1]+H,p[2]],X5(6,0,0,512,56),2,1)};
       wl(Q(.012,0,-.02),Q(.012,0,C));wl(Q(C-.012,0,C),Q(C-.012,0,-.02));wl(Q(0,0,C-.012),Q(C,0,C-.012));
@@ -359,16 +364,20 @@ function attempt(seed,tryNo,mats){
     else if(r>=BID){const v=y-floor((y+.02)/H)*H,e=min(x/C-floor(x/C),1-x/C+floor(x/C)),g=min(z/C-floor(z/C),1-z/C+floor(z/C));if(abs(ny)<.5)k=(v<.04||(v>2.47&&v<2.6)?1:0)+(e<.02&&g<.02?1:0)+1;else k=1}
     else if(y<.03&&ny>.5){const i=floor(x/C),j=floor(z/C),u=x/C-i,w=z/C-j,s=(a,b)=>inb(i+a,j+b)&&solid[I(i+a,j+b)];k=1+((u<.02&&(s(-1,0)||s(0,0)))||(u>.98&&s(1,0))?1:0)+((w<.02&&(s(0,-1)||s(0,0)))||(w>.98&&s(0,1))?1:0)}
     return k>2?.46:k==2?.68:1};
+  const OPEN=new Map(),openAt=(x,y,z)=>{const i=floor(x/C),j=floor(z/C),l=max(0,floor(y/1.4+.15));if(!inb(i,j)||l>40)return 1;const key=l*1024+j*N+i;let v=OPEN.get(key);if(v!==undefined)return v;const k0=I(i,j),y0=l*1.4;
+    if(cover[k0]&&y0<H||solid[k0]&&y0<topH(k0)*H-.7)v=.02;else{v=0;for(let a=0;a<8;a++){const dx=cos(a*PI/4),dz=sin(a*PI/4);let t=0;for(let r=1;r<=6;r++){const X=floor((i+.5)+dx*r),Z=floor((j+.5)+dz*r),q=inb(X,Z)?I(X,Z):-1,top=q<0?11*H:topH(q)*H;if(top>y0+.9)t=max(t,(top-y0)/max(.5,(r-.5)*C))}v+=1-t/Math.sqrt(1+t*t)}v=min(1,Math.pow(v/8*1.25,.66)*1.04)}OPEN.set(key,v);return v};
   let verts=0;const am=[0,0,0];
   function bake(map){const group=new T.Group();
-  for(const b of map.values()){const n=b.p.length/3,c=new Uint8Array(n*4);verts+=n;
+  for(const b of map.values()){const n=b.p.length/3,c=new Uint8Array(n*4),sk=new Uint8Array(n*4);verts+=n;
     for(let i=0;i<n;i++){const x=b.p[i*3],y=b.p[i*3+1],z=b.p[i*3+2],nx=b.n[i*3],ny=b.n[i*3+1],nz=b.n[i*3+2],r=b.r[i];amb(y,ny,r,am);let[R_,G_,B_]=am;
       for(const l of near(x,z)){if(l.room!==r)continue;const dx=l.p[0]-x,dy=l.p[1]-y,dz=l.p[2]-z,d2=dx*dx+dy*dy+dz*dz,q=l.r*l.r;if(d2>=q)continue;const d=Math.sqrt(d2)||1,f=1-d2/q,s=(dx*nx+dy*ny+dz*nz)/d,k=f*f*(.3+.7*(s>0?s:abs(s)*.35));R_+=l.c[0]*k;G_+=l.c[1]*k;B_+=l.c[2]*k}
+      {const s=(am[0]+am[1]+am[2])/max(1e-4,R_+G_+B_),e=r>=BID?.07:r>=0?.05+.03*min(3,rooms[r].level):openAt(x+nx*.35,y+ny*.1,z+nz*.35);sk[i*4]=255*min(1,s);sk[i*4+1]=255*e;const q=b.g[i];
+        if(q)sk[i*4+2]=b.mt==4?204:q<1&&(b.mt==1||b.mt==0)&&r<0?25+floor(((floor((x-nx*.5)/C)*7+floor((z-nz*.5)/C)*13+floor((y+.1)/H)*29+floor(abs(nx)*2)*5)*37%97)/97*127):255}
       const g=b.g[i];if(!g){const o=crease(x,y,z,ny,r);R_*=o;G_*=o;B_*=o;const q=warp(x,y,z);b.p[i*3]+=q[0];b.p[i*3+2]+=q[1]}else{const q=warp(x,y,z);b.p[i*3]+=q[0];b.p[i*3+2]+=q[1]}
       if(g){R_=max(R_,g);G_=max(G_,g);B_=max(B_,g)}
       if(r<0&&!g&&y<.5&&ny<.5){const o=.72+.28*y*2;R_*=o;G_*=o;B_*=o}
       const sh=v=>v>1?1+(v-1)*.55:v;c[i*4]=min(255,sh(R_)*b.t[i*3]*127);c[i*4+1]=min(255,sh(G_)*b.t[i*3+1]*127);c[i*4+2]=min(255,sh(B_)*b.t[i*3+2]*127);c[i*4+3]=b.mt==0?b.s[i]:255}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));g.setAttribute('col',new T.BufferAttribute(c,4,true));g.setIndex(n>65535?new T.Uint32BufferAttribute(b.ix,1):new T.Uint16BufferAttribute(b.ix,1));g.computeBoundingSphere();const me=new T.Mesh(g,mats[b.mt]);me.matrixAutoUpdate=false;group.add(me)}return group}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));g.setAttribute('col',new T.BufferAttribute(c,4,true));g.setAttribute('sk',new T.BufferAttribute(sk,4,true));g.setIndex(n>65535?new T.Uint32BufferAttribute(b.ix,1):new T.Uint16BufferAttribute(b.ix,1));g.computeBoundingSphere();const me=new T.Mesh(g,mats[b.mt]);me.matrixAutoUpdate=false;group.add(me)}return group}
   const group=bake(batch);batch=null;const base=lights.length;
   const built=new Map();
   function buildLevel(h,f){const key=h.i*16+f;if(built.has(key))return;batch=new Map();const n0=lights.length;own=key;floorLevel(h,f);if(f>0&&f<h.h)h.fl.forEach((_,k)=>inside(rooms[h.rooms[f+','+k]]));rm=-1;own=null;const ls=lights.splice(n0);for(const l of ls)gridL(l,true);const g=bake(batch);batch=null;group.add(g);built.set(key,{g,ls});return key}
@@ -389,10 +398,10 @@ function attempt(seed,tryNo,mats){
   const floorY=(x,z,y)=>{let b=null;for(const h of heights(x,z))if(abs(h-y)<.75&&(b===null||abs(h-y)<abs(b-y)))b=h;return b};
   function passable(i,j,y){if(!inb(i,j))return false;const k=I(i,j),f=max(0,floor((y+.7)/H));if(!solid[k]){if(y<1.2)return true;if(cover[k]&&abs(y-covH[k]*H)<.7)return true;const b=bridge.get(k);return!!b&&y>min(b.h0,b.h1)*H-.6&&y<max(b.h0,b.h1)*H+.6}const h=stairOf.get(k);if(h)return y<h.h*H+.6;return iv.has(K(f,k))&&y<topH(k)*H-.5||topH(k)<=6&&abs(y-topH(k)*H)<.7}
   const grp=s=>s>=BID?BID+floor((s-BID)/16):s;
-  return{group,lights,near,rooms,open,sq,solid,cover,room,houses,places,bridge,topH,iv,roofCells,space,stream,built,floorY,heights,buildLevel,get verts(){return verts},seed,covH,stairOf,
+  return{group,wins,gen,lights,near,rooms,open,sq,solid,cover,room,houses,places,bridge,topH,iv,roofCells,space,stream,built,floorY,heights,buildLevel,get verts(){return verts},seed,covH,stairOf,
     cellFree:(x,z)=>inb(x,z)&&!solid[I(x,z)],spawn:[(sq[0]+sq[2])/2*C,(sq[1]+sq[3])/2*C],
     region:(x,z)=>space(x,.1,z),
-    ambient(x,y,z,r){const o=[0,0,0];amb(y,.4,r,o);if(r<0&&cover[cellOf(x,z)]&&y<3){o[0]*=.7;o[1]*=.7;o[2]*=.7}return o},
+    ambient(x,y,z,r){const o=[0,0,0];amb(y,.4,r,o);{const e=r>=BID?.07:r>=0?.1:openAt(x,y,z);for(let i=0;i<3;i++)o[i]=o[i]*(1+(DAY.sky[i]-1)*e*.8)+(r<0&&e>.28?max(0,DAY.sky[1]-1)*.055*min(1,(e-.28)*5)*(e>.7?.3:1):0)}if(r<0&&cover[cellOf(x,z)]&&y<3){o[0]*=.7;o[1]*=.7;o[2]*=.7}return o},
     collide(p,r){const y=p.y||0;for(let it=0;it<2;it++){const ci=floor(p.x/C),cj=floor(p.z/C);for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++){const push=b=>{const qx=max(b[0],min(p.x,b[2])),qz=max(b[1],min(p.z,b[3])),dx=p.x-qx,dz=p.z-qz,d=hypot(dx,dz);if(d>=r)return;if(d>1e-5){p.x=qx+dx/d*r;p.z=qz+dz/d*r}else{const e=[p.x-b[0],b[2]-p.x,p.z-b[1],b[3]-p.z],k=e.indexOf(min(...e));if(k==0)p.x=b[0]-r;else if(k==1)p.x=b[2]+r;else if(k==2)p.z=b[1]-r;else p.z=b[3]+r}};
       if(!passable(i,j,y)&&!(i==ci&&j==cj))push([i*C,j*C,(i+1)*C,(j+1)*C]);const l=inb(i,j)&&cols.get(I(i,j));if(l)for(const b of l)if(b[4]<y+1.4&&b[5]>y+.35)push(b)}}},
     // how far a camera can pull back from a point before it meets a wall, floor or ceiling

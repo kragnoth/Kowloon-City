@@ -98,7 +98,7 @@ export class Control{
       // a door frame has come between: slip the pivot in towards the head before giving up length
       if(L0<this.len-.12&&!first){const o0=this.off;for(const k of[.7,.4,0]){f.set(s.x,eye+this.lift,s.z).addScaledVector(this.r,o0*k);const m=this.boom(f,this.d,want,city);if(m>L0+.25){L0=m;this.off=o0*k;o.copy(f)}}}
       const g=min(Lc,L0);if(first)this.len=L0;else if(g<this.len){this.len=max(g,this.len-max(3,(this.len-g)*8)*dt);this.wait=.25}else if((this.wait=(this.wait||0)-dt)<0)this.len+=(g-this.len)*ease(3.6,dt);this.len=min(this.len,L0)}
-    this.p.copy(o).addScaledVector(this.d,this.len);if(fp)this.p.addScaledVector(this.d,-.06);
+    this.p.copy(o).addScaledVector(this.d,this.len);{let k=0;if(!fp){const w=.34,a=city.clear(this.p,this.q.copy(this.r),w+.1),b=city.clear(this.p,this.q.copy(this.r).negate(),w+.1);if(a<w&&b>w)k=-min(w-a,b-w+.06);else if(b<w&&a>w)k=min(w-b,a-w+.06)}this.nudge=first?k:(this.nudge||0)+(k-(this.nudge||0))*ease(8,dt);if(this.nudge&&!fp){const g=Math.sign(this.nudge);this.p.addScaledVector(this.r,g*min(abs(this.nudge),max(0,city.clear(this.p,this.q.copy(this.r).multiplyScalar(g),.5)-.08)))}}if(fp)this.p.addScaledVector(this.d,-.06);
     this.e.set(-this.pitch,this.yaw,0);const q0=this.q0||(this.q0=new T.Quaternion()),q1=this.q1||(this.q1=new T.Quaternion());q0.setFromEuler(this.e);
     let tf=0;if(partner||this.talk>0){if(partner&&(!this.shot||hypot(partner.x-this.shot.t.x,partner.z-this.shot.t.z)>.3||hypot(s.x-this.shot.sx,s.z-this.shot.sz)>.3)){this.shot=this.frame(s,partner,height,city);const a=this.shot.p,b=c.position,l=f.subVectors(a,b).length();if(!first&&l>.05&&city.clear(b,f.divideScalar(l),l)<l-.12||S.reducedMotion)this.talk=1}
       // glide to the two-shot; cut instead when a wall is in the way, and always with reduced motion
@@ -110,14 +110,21 @@ export class Control{
     // fade: 1 solid .. 0 gone; hideHero is for callers that cannot fade
     const near2=hypot(this.p.x-s.x,this.p.y-eye,this.p.z-s.z),fade=this.talk>.5?1:fp?0:ss(.34,.62,near2);return{hideHero:fade<.35,fade}}
 
+  // everything the feelers do not know about: signs, aerials, pots, washing. Triangles near a talk, gathered once.
+  clutter(city,c,rad){const o=[],sp=new T.Sphere(),v=new T.Vector3(),r2=rad*rad;city.group.updateMatrixWorld();city.group.traverseVisible(m=>{if(!m.isMesh)return;const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();sp.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);if(sp.center.distanceTo(c)>sp.radius+rad)return;const a=g.attributes.position.array,ix=g.index?.array,n=ix?ix.length:a.length/3;
+      for(let i=0;i<n;i+=3){const p=(ix?ix[i]:i)*3,q=(ix?ix[i+1]:i+1)*3,r=(ix?ix[i+2]:i+2)*3,x=(a[p]+a[q]+a[r])/3-c.x,y=(a[p+1]+a[q+1]+a[r+1])/3-c.y,z=(a[p+2]+a[q+2]+a[r+2])/3-c.z;if(x*x+y*y+z*z<r2)o.push(a[p],a[p+1],a[p+2],a[q],a[q+1],a[q+2],a[r],a[r+1],a[r+2])}});return o}
+  // does anything gathered cross the line from a to b? Stops short of b, so that a collar or a wall behind does not count
+  crossed(L,a,b,short=.3){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=hypot(dx,dy,dz),end=1-short/l;for(let i=0;i<L.length;i+=9){const ax=L[i],ay=L[i+1],az=L[i+2],e1x=L[i+3]-ax,e1y=L[i+4]-ay,e1z=L[i+5]-az,e2x=L[i+6]-ax,e2y=L[i+7]-ay,e2z=L[i+8]-az,px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(abs(det)<1e-9)continue;const f=1/det,sx=a.x-ax,sy=a.y-ay,sz=a.z-az,u=(sx*px+sy*py+sz*pz)*f;if(u<0||u>1)continue;const qx=sy*e1z-sz*e1y,qy=sz*e1x-sx*e1z,qz=sx*e1y-sy*e1x,w=(dx*qx+dy*qy+dz*qz)*f;if(w<0||u+w>1)continue;const t=(e2x*qx+e2y*qy+e2z*qz)*f;if(t>0&&t<end)return true}return false}
   // a shot with both faces in it: try angles, distances and heights, keep the one that sees both and turns the view least
-  frame(s,t,height,city){const hy=s.y+1.52*height,ty=(t.y||0)+1.52*(t.h||1),mx=(s.x+t.x)/2,mz=(s.z+t.z)/2,my=(hy+ty)/2,ang=atan2(t.x-s.x,t.z-s.z),A=this.cam.aspect||1.6,v=new T.Vector3(),P=new T.Vector3(),mid=new T.Vector3(mx,my,mz);let best=null;
+  frame(s,t,height,city){const hy=s.y+1.52*height,ty=(t.y||0)+1.52*(t.h||1),mx=(s.x+t.x)/2,mz=(s.z+t.z)/2,my=(hy+ty)/2,ang=atan2(t.x-s.x,t.z-s.z),A=this.cam.aspect||1.6,v=new T.Vector3(),P=new T.Vector3(),mid=new T.Vector3(mx,my,mz),all=[];let best=null;
     const sees=(x,y,z)=>{v.set(x-P.x,y-P.y,z-P.z);const l=v.length();return city.clear(P,v.divideScalar(l),l)>=l-.16},half=hypot(t.x-s.x,t.z-s.z)/2;
     for(const a of[.95,-.95,1.3,-1.3,.65,-.65,1.7,-1.7,2.1,-2.1,2.5,-2.5,.4,-.4])for(const up of[.08,.38,-.18])for(const D of[2.05,1.6,1.25,.95]){const y=ang+PI+a;v.set(sin(y)*D,up,cos(y)*D);const l=v.length();v.divideScalar(l);if(city.clear(mid,v,l+.12)<l)continue;P.copy(mid).addScaledVector(v,l);
         const ds=hypot(P.x-s.x,P.z-s.z),dt_=hypot(P.x-t.x,P.z-t.z);if(min(ds,dt_)<.55||!sees(s.x,hy,s.z)||!sees(t.x,ty,t.z))continue;
         // how far apart the two heads look, how much of each face, how near the old view
         const sp=abs(wrap(atan2(s.x-P.x,s.z-P.z)-atan2(t.x-P.x,t.z-P.z))),fs=cos(wrap(atan2(P.x-s.x,P.z-s.z)-ang)),ft=cos(wrap(atan2(P.x-t.x,P.z-t.z)-ang-PI)),sc=min(D,1.8)*.5-abs(up-.08)*.5+ft*.9+min(fs,.2)*1.1-abs(wrap(y-this.yaw))*.12-(sp<.45?1.5:0)-max(0,sp-1.1)*1.2;
-        if(!best||sc>best.sc)best={sc,p:P.clone(),sp,ok:true}}
+        all.push({sc,p:P.clone(),sp,ok:true})}
+    // the best of them with a clean line to both heads and both chests
+    if(all.length){all.sort((a,b)=>b.sc-a.sc);const L=this.clutter(city,mid,2.4),see=[[s.x,hy,s.z,.24],[t.x,ty,t.z,.24],[s.x,hy-.45,s.z,.35],[t.x,ty-.45,t.z,.35]];for(const c of all.slice(0,36)){if(best&&c.sc<=best.v)break;let bad=0;see.forEach(([x,y,z,k],i)=>{for(const o of i<2?[-.09,.09]:[0]){v.set(x+cos(ang)*o,y,z-sin(ang)*o);if(this.crossed(L,c.p,v,k))bad+=i<2?.7:.35}});c.v=c.sc-bad;if(!best||c.v>best.v)best=c}}
     if(!best){const L=this.boom(this.o.set(s.x,hy+.12,s.z),v.set(sin(ang+PI),.12,cos(ang+PI)).normalize().clone(),1.2,city);best={p:new T.Vector3(s.x,hy+.12,s.z).addScaledVector(v.set(sin(ang+PI),.12,cos(ang+PI)).normalize(),L),sp:0,ok:false}}
     // aim between the heads, a little low, so that they stand above the words
     const p=best.p,as=atan2(s.x-p.x,s.z-p.z),at=best.ok?as+wrap(atan2(t.x-p.x,t.z-p.z)-as)/2:ang,D=max(.6,hypot(mx-p.x,mz-p.z)),need=2*Math.atan(tan(min(1.2,best.sp/2+.2/D+.08))/A)*180/PI;best.fov=clamp(max(need,this.set.fov-14,2*Math.atan(abs(hy-ty)/2/max(.5,D-.35)/.42)*180/PI),36,86);

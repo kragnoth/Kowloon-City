@@ -11,6 +11,7 @@ import {library,recover,createFamily} from './family.js';
 const story=library({...(tales.stories||{tap:tales.default}),...(tales.free?{free:tales.free}:{})});
 import {createBag} from './bag.js';
 import {createInteract} from './interact.js';
+import {createHours,U as DAYU,SKYC,LIT,DOME} from './hours.js';
 import {createStage} from './stage.js';
 const $=i=>document.getElementById(i),{sin,cos,PI,abs,min,max,hypot,atan2,exp,floor,round,sign}=Math,clamp=(x,a,b)=>min(b,max(a,x)),wrap=a=>atan2(sin(a),cos(a)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const store={raw(k){try{return localStorage.getItem('walled.'+k)}catch{return null}},get(k){try{return JSON.parse(localStorage.getItem('walled.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('walled.'+k,JSON.stringify(v))}catch{}}};
@@ -26,23 +27,23 @@ const ren=new T.WebGLRenderer({canvas:$('c'),antialias:false,stencil:true,powerP
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.06,130),FOG=new T.Vector3(.150,.125,.215);ren.setClearColor(new T.Color(FOG.x,FOG.y,FOG.z));
 const small=matchMedia('(pointer:coarse)').matches;if(small){cam.far=64;cam.updateProjectionMatrix()}
 const vs=()=>Array.from({length:8},()=>new T.Vector3());
-const G={uFog:{value:FOG},uFogN:{value:7},uFogF:{value:small?34:46},uSnap:{value:new T.Vector2()},uQ:{value:63}},GW={uWet:{value:1},uWp:{value:vs()},uWc:{value:vs()},uT:{value:0}};
-const VS=`attribute vec4 col;uniform float uFogN,uFogF;uniform vec2 uSnap;varying vec4 vC;varying vec2 vUv;varying float vF;varying vec3 vW;
-void main(){vUv=uv;vC=col;vW=position;vec4 mv=viewMatrix*vec4(position,1.);vF=clamp((length(mv.xyz)-uFogN)/(uFogF-uFogN),0.,1.);vF=1.-(1.-vF)*(1.-vF);gl_Position=projectionMatrix*mv;
+const G={uFog:{value:FOG},uFogN:{value:7},uFogF:{value:small?34:46},uSnap:{value:new T.Vector2()},uQ:{value:63},...DAYU},GW={uWet:{value:1},uWp:{value:vs()},uWc:{value:vs()},uT:{value:0}};
+const VS=`attribute vec4 col,sk;uniform float uFogN,uFogF;uniform vec2 uSnap;varying vec4 vC,vK;varying vec2 vUv;varying float vF;varying vec3 vW;
+void main(){vUv=uv;vC=col;vK=sk;vW=position;vec4 mv=viewMatrix*vec4(position,1.);vF=clamp((length(mv.xyz)-uFogN)/(uFogF-uFogN),0.,1.);vF=1.-(1.-vF)*(1.-vF);gl_Position=projectionMatrix*mv;
 if(uSnap.x>0.){vec2 g=uSnap*.5;gl_Position.xy=floor(gl_Position.xy/gl_Position.w*g+.5)/g*gl_Position.w;}}`;
-const FS=(wet,cut)=>`uniform sampler2D map;uniform vec3 uFog;uniform float uQ;varying vec4 vC;varying vec2 vUv;varying float vF;varying vec3 vW;
-vec3 skyc(vec3 n){float h=max(n.y,0.);return mix(uFog*1.15,vec3(.36,.29,.47),smoothstep(0.,.9,h))+vec3(.13,.06,.03)*(1.-smoothstep(0.,.5,abs(n.y-.05)));}
+const FS=(wet,cut)=>`uniform sampler2D map;uniform vec3 uFog;uniform float uQ;varying vec4 vC,vK;varying vec2 vUv;varying float vF;varying vec3 vW;
+${SKYC}${LIT}
 ${wet?'uniform float uWet,uT;uniform vec3 uWp[8],uWc[8];':''}
 float bay(vec2 p){p=floor(mod(p,4.));float a=mod(p.x+p.y*2.,4.);return (mod(p.x*2.+p.y*3.,4.)*4.+a)/16.-.47;}
-void main(){vec4 t=texture2D(map,vUv);${cut?'if(t.a<.45)discard;':''}vec3 c=t.rgb*vC.rgb*2.;
+void main(){vec4 t=texture2D(map,vUv);${cut?'if(t.a<.45)discard;':''}vec3 c=t.rgb*vC.rgb*2.;c=c*daylight()+t.rgb*skyfill();
 ${wet?`if(uWet>0.){vec3 V=normalize(vW-cameraPosition);vec3 r=vec3(V.x,-V.y,V.z);vec2 w=vec2(sin(vW.x*9.+uT*1.3)+sin(vW.z*13.-uT*1.9),cos(vW.z*11.+uT*1.6)+sin(vW.x*15.+uT))*.010;r.xz+=w;float rl=length(r.xz)+1e-4;vec3 s=vec3(0.);
 for(int i=0;i<8;i++){vec3 d=uWp[i]-vW;float dl=length(d.xz)+1e-4;float h=1.-dot(d.xz/dl,r.xz/rl);float e=atan(d.y,dl)-atan(r.y,rl);s+=uWc[i]*exp(-h*dl*dl*5.-e*e*5.)*max(0.,1.-dl/16.);}
-float fr=.25+.75*pow(1.-max(-V.y,0.),3.);c+=(s*2.3+uFog*.5)*fr*(.22+.78*t.a)*uWet;}`:''}
-c=mix(c,skyc(normalize(vW-cameraPosition))*.93,vF);if(uQ>0.)c=floor(c*uQ+.5+bay(gl_FragCoord.xy)*.9)/uQ;gl_FragColor=vec4(c,1.);}`;
+float fr=.25+.75*pow(1.-max(-V.y,0.),3.);c+=(s*2.3+mix(uFog,uAir,vK.y)*.5)*fr*(.22+.78*t.a)*uWet;}`:''}
+c=mix(c,skyc(normalize(vW-cameraPosition),smoothstep(.12,.55,vK.y))*.93,vF);if(uQ>0.)c=floor(c*uQ+.5+bay(gl_FragCoord.xy)*.9)/uQ;gl_FragColor=vec4(c,1.);}`;
 const TEX=[],mat=(map,o={})=>new T.ShaderMaterial({vertexShader:VS,fragmentShader:FS(o.wet,o.cut),side:T.DoubleSide,uniforms:{...G,...(o.wet?GW:{}),map:{value:map}}});
 const load=async(u,x,y)=>{const b=await createImageBitmap(await(await fetch(u)).blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});const t=new T.Texture(b);t.flipY=false;t.colorSpace=T.NoColorSpace;if(x)t.wrapS=T.RepeatWrapping;if(y)t.wrapT=T.RepeatWrapping;t.needsUpdate=true;TEX.push(t);return t};
 /* ---------- sky and rain ---------- */
-const sky=new T.Mesh(new T.SphereGeometry(100,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:G,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;uniform vec3 uFog;vec3 skyc(vec3 n){float h=max(n.y,0.);return mix(uFog*1.15,vec3(.36,.29,.47),smoothstep(0.,.9,h))+vec3(.13,.06,.03)*(1.-smoothstep(0.,.5,abs(n.y-.05)));}void main(){vec3 n=normalize(d);float s=sin(n.x*6.+n.z*3.)*sin(n.z*7.-n.y*5.);gl_FragColor=vec4(skyc(n)+s*.025*smoothstep(.1,.4,n.y),1.);}'}));sky.renderOrder=-1;if(small)sky.scale.setScalar(.6);scene.add(sky);
+const sky=new T.Mesh(new T.SphereGeometry(100,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:G,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:DOME}));sky.renderOrder=-1;if(small)sky.scale.setScalar(.6);scene.add(sky);
 const rain=(()=>{const n=420,p=[],a=[];for(let i=0;i<n;i++){const s=[Math.random(),Math.random(),Math.random()];p.push(...s,...s);a.push(0,1)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('e',new T.Float32BufferAttribute(a,1));
   const m=new T.LineSegments(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:GW.uT,uA:{value:1}},vertexShader:'attribute float e;uniform float uT;varying float v;void main(){vec3 b=vec3(14.,9.,14.);vec3 p=position*b;p.y-=uT*9.;p=mod(p-cameraPosition,b)-b*.5+cameraPosition;p.y+=e*.32;v=e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',fragmentShader:'uniform float uA;varying float v;void main(){gl_FragColor=vec4(.7,.72,.9,.20*uA*v);}'}));m.frustumCulled=false;scene.add(m);return m})();
 const blob=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,3,32,32,31);g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(0,0,64,64);const m=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false});const q=new T.PlaneGeometry(1,1).rotateX(-PI/2);return()=>{const s=new T.Mesh(q,m);s.position.y=.012;s.scale.set(.85,1,.85);return s}})();
@@ -67,7 +68,7 @@ const JOB={street:['Water carrier','Rubbish collector','Rent collector','Schoolt
 const SAY=['Mind the drip.','Third floor lost its lights again.','The noodles are good today.','You are new on this stair.','Roof is quieter than down here.','Watch your head on the pipes.','Rent is due, friend.','The kettle is always on.'];
 // people share most vertex buffers: let go of those first, or everyone else loses them too
 function scrap(p){for(const k in people.attr)p.g.deleteAttribute(k);p.dispose()}
-function populate(){for(const n of npcs){scene.remove(n.p.root,n.sh);scrap(n.p)}npcs=[];homeNpc.clear();const R=rng(city.seed+99);
+function populate(){for(const n of npcs){scene.remove(n.p.root,n.sh);scrap(n.p)}npcs=[];homeNpc.clear();const R=rng(city.seed+99+(rpg.g.gen-1)*37);
   const add=(x,z,yaw,job,o={})=>{const l=o.look||randomLook(R),p=people.make(l);p.job=job;p.S.y=o.y||0;p.S.x=x;p.S.z=z;p.S.yaw=yaw;const sh=blob();caster(p);scene.add(p.root,sh);npcs.push({p,sh,job,say:R.p(SAY),R:rng(npcs.length*77+city.seed+5),room:-1,...o})};
   const far=city.open.filter(([x,z])=>hypot((x+.5)*C-city.spawn[0],(z+.5)*C-city.spawn[1])>5);
   for(let i=0;i<20;i++){const c=R.p(far);add((c[0]+.5)*C,(c[1]+.5)*C,R()*6,R.p(JOB.street),{cell:c,walk:.75+R()*.5,wait:R()*3})}
@@ -82,8 +83,8 @@ function populate(){for(const n of npcs){scene.remove(n.p.root,n.sh);scrap(n.p)}
   for(const r of city.rooms)if(r.keep&&!r.place&&R.c(.55)){const q=r.F.at(r.keep[0],0,r.keep[1]);add(q[0],q[2],atan2(r.nx,r.nz),R.p(JOB[r.kind]),{room:r.id})}}
 // neighbours appear on a floor when it is built and leave when it is dropped
 function neighbours(){for(const[id,n]of homeNpc)if(!city.built.has(city.rooms[id].house*16+city.rooms[id].level)){scene.remove(n.p.root,n.sh);scrap(n.p);npcs.splice(npcs.indexOf(n),1);homeNpc.delete(id)}
-  for(const key of city.built.keys()){const h=city.houses[key>>4],f=key&15;if(!h.rooms||!f)continue;for(const k in h.rooms){const r=city.rooms[h.rooms[k]];if(r.level!=f||r.place||homeNpc.has(r.id)||r.empty)continue;const R=rng(r.seed);if(!R.c(.5)){r.empty=true;continue}const q=r.F.at(...(r.kind=='flat'?[1.2,0,-(r.D-1.5)]:[1.7,0,-r.D+.72]));populate.add(q[0],q[2],atan2(r.nx,r.nz),R.p(r.kind=='flat'?JOB.street:JOB.workshop),{y:q[1],room:r.id,look:randomLook(R)});homeNpc.set(r.id,npcs[npcs.length-1])}}}
-function build(seed){props=[];if(city){scene.remove(city.group);city.group.traverse(o=>o.geometry?.dispose())}city=generate(seed,mats);scene.add(city.group);populate();
+  for(const key of city.built.keys()){const h=city.houses[key>>4],f=key&15;if(!h.rooms||!f)continue;for(const k in h.rooms){const r=city.rooms[h.rooms[k]];if(r.level!=f||r.place||homeNpc.has(r.id)||r.empty)continue;const R=rng(r.seed);if(!R.c(.5)){r.empty=true;continue}if(!hours.atHome(r,r.kind=='flat'?JOB.street:JOB.workshop))continue;const q=r.F.at(...(r.kind=='flat'?[1.2,0,-(r.D-1.5)]:[1.7,0,-r.D+.72]));populate.add(q[0],q[2],atan2(r.nx,r.nz),R.p(r.kind=='flat'?JOB.street:JOB.workshop),{y:q[1],room:r.id,nb:true,look:randomLook(R)});homeNpc.set(r.id,npcs[npcs.length-1])}}}
+function build(seed){props=[];if(city){scene.remove(city.group);city.group.traverse(o=>o.geometry?.dispose())}city=generate(seed,mats,rpg.g.gen);scene.add(city.group);hours.settle(true);populate();hours.settle();
   hero.p.S.x=city.spawn[0];hero.p.S.z=city.spawn[1];hero.p.S.yaw=0;hero.p.S.y=hero.p.S.gy=0;room=-1;hero.p.lit=false;Cm.cur=2.5;window.dispatchEvent(new Event('citybuilt'));
   placeId=null;cut=true;nav=planner(city);nav.setNames(id=>placeName(id)||city.places[id].name);const k=store.get('seen');seen=new Set(k?.seed==seed&&Array.isArray(k.l)?k.l:['home','square','cart','lobbyA']);pin=null;route=null;refresh()}
 /* ---------- character creator ---------- */
@@ -176,7 +177,7 @@ function gather(dt){const p=pad(dt);input.x=clamp((K.KeyD||0)-(K.KeyA||0)+st.x+(
 /* ---------- display modes ---------- */
 function setMode(m){mode=m;store.set('mode',m);
   for(const t of TEX){t.magFilter=T.LinearFilter;t.minFilter=t.hero?T.LinearFilter:m=='ps3'?T.LinearMipmapLinearFilter:T.LinearMipmapNearestFilter;t.anisotropy=m=='ps3'?8:1;t.needsUpdate=true}
-  G.uQ.value={n64:31,ps2:63,ps3:0}[m];GW.uWet.value={n64:0,ps2:.8,ps3:1}[m];size()}
+  G.uQ.value={n64:31,ps2:63,ps3:0}[m];hours?.paint();size()}
 function size(){const w=innerWidth,h=innerHeight,a=w/h,rh=mode=='n64'?240:mode=='ps2'?448:min(1080,h*min(2,devicePixelRatio));ren.setSize(max(2,Math.round(rh*a)),Math.round(rh),false);cam.aspect=a;cam.fov=play?settings.fov:a<.8?70:58;const W=Math.round(rh*a),HH=Math.round(rh);
   if(play)cam.clearViewOffset();else if(w>760)cam.setViewOffset(W,HH,W*min(400,w*.46)/w/2,0,W,HH);else cam.setViewOffset(W,HH,0,HH*.29,W,HH);cam.updateProjectionMatrix();G.uSnap.value.set(mode=='n64'?W:0,mode=='n64'?HH:0)}
 addEventListener('resize',size);
@@ -186,7 +187,7 @@ export function use(f=focus){if(!f||busy())return;pend.act=1;auto=null;for(const
 let talking=null,bag,ix,stage=null,cut=true,other=null,around=0;$('prompt').onclick=()=>use();
 function turn(p,t,dt,k=9){const d=wrap(t-p.S.yaw),r=clamp(d*k,-5.5,5.5)*dt;p.S.yaw=wrap(p.S.yaw+(abs(r)>abs(d)?d:r));p.S.turn+=(clamp(d*2,-1,1)-p.S.turn)*(1-exp(-dt*7))}
 // phones draw the small dressing only in the blocks around you
-let trim=null;function thin(s){if(trim?.city!=city){trim={city,l:city.group.children.filter(m=>m.isMesh&&m.material==mats[6]).map(m=>{m.geometry.computeBoundingBox();return[m,m.geometry.boundingBox]})}}for(const[m,b]of trim.l)m.visible=hypot(max(b.min.x-s.x,0,s.x-b.max.x),max(b.min.z-s.z,0,s.z-b.max.z))<13}
+let hours=null;let trim=null;function thin(s){if(trim?.city!=city){trim={city,l:city.group.children.filter(m=>m.isMesh&&m.material==mats[6]).map(m=>{m.geometry.computeBoundingBox();return[m,m.geometry.boundingBox]})}}for(const[m,b]of trim.l)m.visible=hypot(max(b.min.x-s.x,0,s.x-b.max.x),max(b.min.z-s.z,0,s.z-b.max.z))<13}
 function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
   autoStep(dt);holdMouse();
   /* MOVE */
@@ -203,7 +204,7 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
     q.spd+=(w-q.spd)*(1-exp(-dt*5));if(q.spd<.02&&!w)q.spd=0;q.x+=sin(q.yaw)*q.spd*dt;q.z+=cos(q.yaw)*q.spd*dt;if(n.cell&&q.spd)city.collide(q,.22);
     const a=wrap(atan2(dx,dz)-q.yaw),lk=d<3&&abs(a)<1.7?clamp(a,-1,1):0;q.look+=(lk-q.look)*(1-exp(-dt*4));if(n.clip&&!stage?.on){const go=vis&&!(talking==n&&rpg.isOpen());if(go!=!!n.dance){n.dance=go;n.p.play?.(go?n.clip:null,true)}}if(d<1.7&&lvl(q.y)&&abs(a)>.5&&!q.spd&&!n.dance&&!stage?.on)turn(n.p,atan2(dx,dz),dt,3);else if(d>3&&n.home!=null&&!stage?.on&&abs(wrap(n.home-q.yaw))>.05)turn(n.p,n.home,dt,2);
     if(vis){n.p.update(dt);n.p.light(city,n.room);n.p.cast.upd(dt,d<(small?4.5:9)&&mode!='n64');n.sh.position.set(q.x,(q.y||0)+.02,q.z);const fc=cos(wrap(atan2(-dx,-dz)-s.yaw)),sc=d-fc*.5-(n.id?.3:.1);if(d<2.1&&lvl(q.y)&&n.room==room&&play&&sc<1.9)cand.push([sc,n])}else q.t+=dt}
-  for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on&&!(play&&room>=0&&hypot(cam.position.x-p.x,cam.position.z-p.z)<.72&&abs(cam.position.y-p.y-p.h*.5)<1);if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<1.9&&bag.held()!='bucket')cand.push([sc,p])}
+  for(const p of props){const on=rpg.objActive(p.id);p.m.g.visible=on&&!(play&&room>=0&&hypot(cam.position.x-p.x,cam.position.z-p.z)<.72&&abs(cam.position.y-p.y-p.h*.5)<1);if(!on||!play)continue;const dx=p.x-s.x,dz=p.z-s.z,d=hypot(dx,dz);if(d>1.75||s.gy>p.y+.3||s.gy<p.y-1.6)continue;const sc=d-cos(wrap(atan2(dx,dz)-s.yaw))*.6;if(sc<1.9&&!aimHead())cand.push([sc,p])}
   // the nearest thing you face; the swap key steps through the others within reach
   cand.sort((a,b)=>a[0]-b[0]);{const now=cand.map(c=>c[1]);if(other&&!now.includes(other))other=null;if(input.swap){input.swap=false;if(now.length>1){const i=now.indexOf(other||now[0]);other=now[(i+1)%now.length]}}best=other||now[0]||null;around=now.length}
   {const h=ctl.hit;if(h?.target&&h.reach<2.3&&(ctl.locked||ctl.firstPerson)&&(h.n||h.p)&&!other)best=h.n||h.p}focus=busy()?null:best;if(!rpg.isOpen()&&!bag.isOpen())talking=null;if(talking)turn(h,atan2(talking.p.S.x-s.x,talking.p.S.z-s.z),dt,6);
@@ -211,10 +212,12 @@ function step(dt){GW.uT.value+=dt;const h=hero.p,s=h.S;gather(dt);
   if(play){const tp=talking&&(rpg.isOpen()||bag.isOpen())?talking.p:null,rr=ctl.rig(dt,s,{height:look.height,indoor:room>=0,moving:mv.moving,running:mv.running,partner:tp?{x:tp.S.x,y:tp.S.y||0,z:tp.S.z,h:tp.look.height}:null,first:cut},city);cut=false;h.root.visible=!rr.hideHero;if((pick8-=dt)<0){pick8=.07;ctl.world={hero:s,city,targets};ctl.aim();dot()}}
   else{const hh=look.height,face=tab=='head'&&!shown,wide=innerWidth>760,D=face?(wide?1.15:1):wide?2.55:3.9;Mk.cur+=(D-Mk.cur)*(1-exp(-dt*9));ct.set(s.x,s.y+(face?1.5:.93)*hh,s.z);dir.set(sin(Mk.yaw)*cos(Mk.pitch),sin(Mk.pitch),cos(Mk.yaw)*cos(Mk.pitch));if(shown)Mk.cur=min(Mk.cur,max(.9,city.clear(ct,dir,D)));cam.position.copy(ct).addScaledVector(dir,Mk.cur);cam.lookAt(ct);h.root.visible=true;cut=true;$('dot').hidden=true}
   if(stage?.on){stage.step(dt);if(stage.on)h.root.visible=stage.heroSeen}
+  // whoever stands against the lens steps out of the picture
+  if(play)for(const n of npcs){if(!n.p.root.visible||talking==n)continue;const q=n.p.S;if(hypot(q.x-cam.position.x,q.z-cam.position.z)<.52&&cam.position.y>(q.y||0)-.1&&cam.position.y<(q.y||0)+1.95)n.p.root.visible=false}
   sky.position.copy(cam.position);
   /* END CAMERA */
-  document.body.classList.toggle('busy',busy());
-  const cov=city.cover[floor(cam.position.z/C)*N+floor(cam.position.x/C)];rain.visible=room<0&&!(cov&&s.gy<3)&&mode!='n64';
+  document.body.classList.toggle('busy',busy()||!!stage?.on);
+  const cov=city.cover[floor(cam.position.z/C)*N+floor(cam.position.x/C)];rain.visible=room<0&&!(cov&&s.gy<3)&&mode!='n64';hours.tick(dt,busy()||!!stage?.on);
   if((near8-=dt)<0){near8=.15;const L=s.gy>4?[]:city.lights.filter(l=>l.room<0).map(l=>[l,(l.p[0]-s.x)**2+(l.p[2]-s.z)**2]).sort((a,b)=>a[1]-b[1]);for(let i=0;i<8;i++){const l=L[i]?.[0];if(l){GW.uWp.value[i].fromArray(l.p);GW.uWc.value[i].fromArray(l.c)}else GW.uWc.value[i].set(0,0,0)}
     if(small)thin(s);if(play)hud()}
   guideTick(dt)}
@@ -242,6 +245,8 @@ const eyeA=new T.Vector3(),eyeD=new T.Vector3();
 // people on screen with nothing in between, for interact.js
 function inView(){return targets().filter(t=>t.hit.kind=='npc'&&(!t.hit.n.id||rpg.npcActive(t.hit.n.id))).filter(t=>{eyeD.set(t.x,t.y+t.h*.8,t.z);const d=eyeD.distanceTo(cam.position);eyeA.copy(eyeD).project(cam);if(eyeA.z>1||abs(eyeA.x)>1||abs(eyeA.y)>1.2)return false;eyeD.sub(cam.position).normalize();return city.clear(eyeA.copy(cam.position),eyeD,d)>=d-.4}).map(t=>({...t.hit,reach:hypot(t.x-hero.p.S.x,t.z-hero.p.S.z),at:[t.x,t.y+t.h*.8,t.z]}))}
 function witness(h){const s=hero.p.S;for(const n of npcs){if(n==h.n||n.id&&!rpg.npcActive(n.id)||!n.p.root.visible)continue;const q=n.p.S,d=hypot(s.x-q.x,s.z-q.z);if(d>7||abs((q.y||0)-s.gy)>1.5||abs(wrap(atan2(s.x-q.x,s.z-q.z)-q.yaw))>1.15)continue;eyeA.set(q.x,(q.y||0)+1.5,q.z);eyeD.set(s.x-q.x,s.gy-(q.y||0),s.z-q.z).normalize();if(city.clear(eyeA,eyeD,d)>=d-.25)return n}return null}
+// with the bucket in hand and a head in reach, things step aside; with nobody there the bed and the kettle answer as always
+function aimHead(){if(bag.held()!='bucket')return false;const s=hero.p.S;return npcs.some(n=>n.p.root.visible&&!n.p.hat3&&abs((n.p.S.y||0)-s.gy)<1.3&&hypot(n.p.S.x-s.x,n.p.S.z-s.z)<2.3&&cos(wrap(atan2(n.p.S.x-s.x,n.p.S.z-s.z)-s.yaw))>.2)}
 // the bucket sits on the head bone, so it nods when they do
 let tin=null,tinM=null;function wear(n,what){const p=n?.p;if(!p)return;if(p.hat3){p.hat3.removeFromParent();p.hat3=null}if(what!='bucket')return;
   if(!tin){tin=greebles.looseBucket(0).parts.map(q=>{const b=new T.BufferGeometry(),k=q.p.length/3,c=new Float32Array(k*4);for(let i=0;i<k;i++){const y=.34+.22*max(0,-q.n[i*3+1])+.12*abs(q.n[i*3]);for(let j=0;j<3;j++)c[i*4+j]=(q.t?.[j]??1)*y}b.setAttribute('position',new T.Float32BufferAttribute(q.p,3));b.setAttribute('uv',new T.Float32BufferAttribute(q.u,2));b.setAttribute('col',new T.BufferAttribute(c,4));b.setIndex([...q.ix]);return[b,q.mt]});
@@ -249,7 +254,7 @@ let tin=null,tinM=null;function wear(n,what){const p=n?.p;if(!p)return;if(p.hat3
   const o=new T.Group();for(const[b,mt]of tin){const m=new T.Mesh(b,tinM.get(mt));m.frustumCulled=false;o.add(m)}o.scale.setScalar(1.06);o.rotation.set(PI+.09,0,.05);o.position.set(0,.285,.015);p.B.head.add(o);p.hat3=o}
 // pointer targets for control.js: people and the things of the story
 function targets(){const s=hero.p.S,l=[];for(const n of npcs)if(n.p.root.visible&&hypot(n.p.S.x-s.x,n.p.S.z-s.z)<18)l.push({x:n.p.S.x,y:n.p.S.y||0,z:n.p.S.z,h:1.68*n.p.look.height,r:.3,hit:{kind:'npc',n,name:n.p.look.name}});
-  if(bag.held()!='bucket')for(const p of props)if(p.m.g.visible&&hypot(p.x-s.x,p.z-s.z)<18&&abs(p.y-s.gy)<4)l.push({x:p.x,y:p.y,z:p.z,h:p.h,r:/watertank|bed|coop/.test(p.q.look)?.75:.36,hit:{kind:'object',id:p.id,q:p.q,p,name:p.q.name}});return l}
+  if(!aimHead())for(const p of props)if(p.m.g.visible&&hypot(p.x-s.x,p.z-s.z)<18&&abs(p.y-s.gy)<4)l.push({x:p.x,y:p.y,z:p.z,h:p.h,r:/watertank|bed|coop/.test(p.q.look)?.75:.36,hit:{kind:'object',id:p.id,q:p.q,p,name:p.q.name}});return l}
 // a click: the obvious thing. While the mouse is captured the ground is not a button, or every stray click would send you off.
 function onAct(h){if(!play||busy())return;if(!h)return use();const v=ix.defaultVerb(h);if(v=='talk'&&h.kind=='npc'&&(h.reach??9)<3.2)return use(h.n);if(ctl.locked&&focus&&!h.target)return use();if(ctl.locked&&/^(floor|roof)$/.test(h.kind))return;ix.run(v,h)}
 function onMenu(h,x,y){if(!play||busy())return;letGo();ix.open(h||ctl.pick(x,y),x,y)}
@@ -290,8 +295,8 @@ function nextStep(){if(!route)return null;const s=hero.p.S,t=route.target,left=r
   const e=route.steps.find(e=>e.s1>along+.3&&e.t!='end');if(!e)return left>7?{t:'on',text:`Straight on to ${t.label.replace(/^The /,'the ')}`,d:left}:{t:'end',text:ends,d:left>2?left:0};const d=e.s0-along;return{t:e.t,text:e.text,d:d>1?d:0}}
 function hud(){const s=hero.p.S,lv=lvl(s.gy),r=city.rooms[room],hs=room>=BID?city.houses[(room-BID)>>4]:r?.house>=0?city.houses[r.house]:null,id=placeOf();if(id!==placeId){placeId=id;rpg.setPlace(id)}
   const nm=r?(r.place?city.places[r.place].name:hs?`Flat in ${hs.name||'a side house'}`:r.sign>=0?SIGNS.h[r.sign][1]:'Private flat'):hs?(lv>=hs.h?`Roof of ${hs.name||'a side house'}`:lv?hs.name||'Side house':`${hs.name||'Side house'} lobby`):id?city.places[id].name:lv?'Rooftops':doorstep(lv)||(city.cover[floor(s.z/C)*N+floor(s.x/C)]?'Covered passage':'Alley');
-  tip($('where').children[0],nm.replace(/, \d\/F$/,''));tip($('where').children[1],floorName(lv));
-  if((hud.n=(hud.n||0)+1)%12==0)store.set('pos',{seed:city.seed,x:s.x,z:s.z,y:s.gy,yaw:s.yaw});if(busy())return;discover(lv);
+  tip($('where').children[0],nm.replace(/, \d\/F$/,''));tip($('where').children[1],`${floorName(lv)}, ${hours.text()}`);
+  if((hud.n=(hud.n||0)+1)%12==0)store.set('pos',{seed:city.seed,x:s.x,z:s.z,y:s.gy,yaw:s.yaw,t:hours.save()});if(busy())return;discover(lv);
   // the followed quest
   const f=quests_.find(q=>q.tracked&&!q.done),b=$('track'),n=nextStep(),full=settings.pointer=='full',comp=settings.pointer=='compass',more=quests_.filter(q=>!q.done).length>1;b.classList.toggle('pinned',!!pin);
   const told=!f&&!pin&&rpg.ended?.()&&!rpg.state.farewell?.stage;b.told=told;tip(b.querySelector('.q'),pin?`To ${pin.label}`:f?f.title:told?'This story is told':'No quest followed');tip(b.querySelector('.m'),route&&(full||comp)?`${round(max(0,route.len-along))} m`:'');tip(b.querySelector('.line'),pin?'Your own pin. Open this to go back to a quest.':f?f.text:told?'Stay as long as you like. When you are ready, open this to hand the key to your heir.':'Talk to people, or choose somewhere to go.');
@@ -370,9 +375,10 @@ try{
   const[data,wall,cityT,trims,ground,ppl,sign,extra,greeb]=await Promise.all([fetch('people.json').then(r=>{if(!r.ok)throw Error('people');return r.json()}),load('wall.webp',1,1),load('city.webp'),load('trims.webp',1),load('ground.webp',1,1),load('people.webp'),signTexture(),load('extra.webp'),load('greebles.webp')]);
   ppl.hero=true;ppl.generateMipmaps=false;TEX.push(sign);mats=[mat(wall),mat(cityT,{cut:1}),mat(trims,{cut:1}),mat(ground,{wet:1}),mat(sign),mat(extra,{cut:1}),mat(greeb,{cut:1})];people=new People(data,ppl,G);
   hero={p:people.make(look),sh:blob()};caster(hero.p);scene.add(hero.p.root,hero.sh);trail=new Trail(scene);rpg=createRPG({story,root:$('ui'),save:store,playerName:()=>look.name,hotkey:e=>{const a=actionOf(e);return a=='menu'?null:a}});bag=createBag({root:$('ui'),rpg,story,save:store});bag.mount($('ui'));ix=createInteract({root:$('ui'),rpg,story,bag,walkTo,act,takeable,wear,seen:witness,people:inView});
-  stage=createStage({scene,cam,city:()=>city,npcs:()=>npcs,hero:()=>hero,people:()=>people,rpg,settings,story,blob,small,onEnd:()=>{cut=true}});rpg.setStager(stage);
+  stage=createStage({dim:(v,w)=>hours?.dim(v,w),at:h=>hours?.at(h),scene,cam,city:()=>city,npcs:()=>npcs,hero:()=>hero,people:()=>people,rpg,settings,story,blob,small,onEnd:()=>{cut=true}});rpg.setStager(stage);
   const hush=()=>{for(const k in K)K[k]=0;auto=null;letGo()};bag.onChange(()=>{if(bag.isOpen()){hush();figure()}});rpg.onOpen(hush);
   rpg.onClose(()=>setTimeout(()=>{if(play)cv.focus({preventScroll:true})},0));rpg.onChange(()=>refresh());menuTabs();family=createFamily({rpg,story,store,look:()=>look,seed:()=>city.seed,people:{heirLook,randomLook},ready:()=>!busy()&&!bag.isOpen(),preview,portrait,onHandover:handed,onNew:newLife});if(rpg.hasGame()&&rpg.load()!==false)started=true;
+  {const add=(...a)=>{populate.add(...a);return npcs[npcs.length-1]},rm=n=>{scene.remove(n.p.root,n.sh);scrap(n.p);const i=npcs.indexOf(n);if(i>=0)npcs.splice(i,1)};add.look=randomLook;rm.scrap=scrap;hours=createHours({rpg,scene,settings,city:()=>city,npcs:()=>npcs,people:()=>people,hero:()=>hero,cam,rainMesh:rain,GW,G,wetOf:()=>({n64:0,ps2:.8,ps3:1})[mode]??.8,adder:add,remove:rm});hours.load(store.get('pos')?.t)}
   build(store.get('seed')||1987);{const p=store.get('pos');if(started&&p&&p.seed==city.seed&&isFinite(p.x+p.y+p.z)){for(let i=0;i<4;i++)city.stream({x:p.x,y:p.y,z:p.z});if(city.floorY(p.x,p.z,p.y)!==null)Object.assign(hero.p.S,{x:p.x,z:p.z,y:p.y,gy:p.y,yaw:p.yaw})}}tab='body';label();Cm.yaw=.35;Cm.pitch=.04;setMode(store.get('mode')||'ps2');rows();$('msg').style.display='none';applySettings();if(started)enter();family.start();
-  if(location.hash=='#test')window.W={stage,family,store,portrait,look:()=>look,ctl,bag,ix,targets,walkTo,wear,witness,auto:()=>auto,ring,onAct,cut:()=>{cut=true},rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
+  if(location.hash=='#test')window.W={hours,stage,family,store,portrait,look:()=>look,ctl,bag,ix,targets,walkTo,wear,witness,auto:()=>auto,ring,onAct,cut:()=>{cut=true},rpg,story,busy,use,focus:()=>focus,room_:()=>room,props:()=>props,guide:id=>city.places[id]&&{name:city.places[id].name,d:nav.weigh(here(),[aimPlace(id)])[0].len},nav:()=>nav,route:()=>route,along:()=>along,aims:()=>aims,plan:()=>{need=true;guideTick(0);return route},setPin,input,settings,setOpt,pend,gather,hud,seen:()=>seen,city:()=>city,hero,npcs:()=>npcs,Cm,K,step,enter,build,setMode,size,setLook:l=>{look={...look,...l};changed()},tab:t=>{tab=t;rows()},room:v=>{room=v},render:()=>ren.render(scene,cam),info:()=>ren.info.render};else requestAnimationFrame(loop);
 }catch(e){console.error(e);$('msg').style.display='';$('msg').textContent='The city could not start. Check that WebGL is turned on in this browser, then reload.'}

@@ -39,3 +39,4 @@
 body:not(.play) .wc-bar{display:none}
 /* family.css ends here */
 .fam-leaf summary{font-weight:600;padding:.6rem 0 .3rem!important;min-height:0!important}
+.fam-foot [hidden],.fam-later [hidden]{display:none!important}

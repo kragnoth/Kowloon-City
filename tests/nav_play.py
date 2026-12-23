@@ -32,6 +32,6 @@ def f(pg):
         for _ in range(4):
             if pg.evaluate('W.rpg.isOpen()'):pg.wait_for_timeout(300);pg.keyboard.press('Escape')
         pg.evaluate('W.step(.033)')
-        if pg.evaluate("W.rpg.g.stage('water')")>=100:print('quest finished, now following',pg.evaluate("document.querySelector('#track .q').textContent"));break
+        if pg.evaluate("W.rpg.g.stage('water')")>=100:pg.keyboard.press('Escape');pg.evaluate(STEP,30);pg.wait_for_timeout(300);pg.evaluate(STEP,30);print(pg.evaluate("[W.busy(),W.rpg.quests().filter(q=>q.tracked).map(q=>q.id+q.done)]"),'quest finished, now following',pg.evaluate("document.querySelector('#track .q').textContent"));break
 SEEN=set();USED={};PATH_=[]
 session(f,900,540)

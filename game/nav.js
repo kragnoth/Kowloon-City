@@ -27,6 +27,8 @@ export const AIM={
   // the second story
   ad_address:{60:g=>g.day<(g.flag('ad_decday')||0)?'!@bed':'!kayan',10:'kayan',20:'cheung',40:g=>open(!g.flag('ad_heardfong')&&'meifong',!g.flag('ad_heardmok')&&'mok'),50:g=>LEND.filter(v=>g.flag('ad_co_'+v)).length>2||g.flag('ad_grace')&&g.flag('ad_fong')||g.flag('ad_dark')&&g.flag('ad_post')?['!kayan']:open(!g.flag('ad_grace')?'wingsze':!g.flag('ad_fong')&&'meifong',!g.flag('ad_dark')&&'tsang',!g.flag('ad_post')&&'ko',...LEND.filter(v=>!g.flag('ad_co_'+v)&&g.flag('t_ad_'+v)!==g.day))},
   ad_parcel:{10:['yip','bing','cheung'],20:'kayan'},
+  // the third: Shum while you know what a card should say, otherwise whoever could tell you; the engraver comes in the morning
+  th_order:{60:g=>g.day<(g.flag('th_when')||0)?'!@bed':'!kayan',30:g=>{const left=[['bucket','boyi'],['shoe','sukyin'],['pin','tsang']].filter(([k])=>!g.flag('th_c_'+k)),know=left.filter(([k])=>g.flag('th_h_'+k)),now=know.filter(([k])=>g.flag('t_th_'+k)!==g.day);return now.length?['!shum']:left.length>know.length?left.filter(x=>!know.includes(x)).map(x=>'!'+x[1]):['!@bed']}},
   ad_rail:{10:['ming','boyi'],20:'mok'}};
 
 // Is there anything to be done about this quest here and now? The story's own conditions are asked, so an errand that is over
@@ -38,7 +40,9 @@ export function concerns(h,quest,g,fresh=()=>true){const says=f=>typeof f=='func
   else{let s=h.start;if(typeof s=='function')try{s=s(g)}catch{s=null}best=walk(h.nodes?s||'start':h.node,new Set())}return best}
 // the people and things a quest step is about. The main quests are steered by hand, stage by stage; the rest steer themselves.
 export function targetsOf(story,q,{g,heard,unheard,here}){const pick=AIM[q.id]?.[q.stage]??story.quests[q.id].aim?.[q.stage];let l=[];try{l=[].concat((typeof pick=='function'?pick(g,heard,story):pick)||[]).filter(Boolean)}catch(e){console.error(e)}
-  if(/^(water|ad_address|farewell)$/.test(q.id))return l;
+  if(/^(water|ad_address|farewell)$/.test(q.id)||q.id=='th_order'&&q.stage==30)return l;
+  // people in the third story mark what they still have to say about it; whoever has nothing left is not worth the walk
+  if(q.id=='th_order'){const say=l.filter(k=>/^[!@]/.test(k)||(story.npcs[k]?.topics||[]).some(t=>{try{return t.q&&(!t.if||t.if(g))}catch{return false}}));if(say.length)return say}
   const thing=k=>k[0]=='@',id=k=>k.replace(/^@/,''),val=(k,isNew,G=g)=>{const h=thing(k)?story.objects[id(k)]:story.npcs[k];return h&&here(k)?concerns(h,q.id,G,isNew&&!thing(k)?t=>unheard(k,t):undefined):0};
   const all=[...Object.keys(story.npcs),...Object.keys(story.objects).map(o=>'@'+o)],shop=l.filter(k=>k[0]=='$').map(k=>k.slice(1));l=l.filter(k=>k[0]!='$');
   const morrow=Object.create(g,{day:{get:()=>g.day+1}}),bed=Object.keys(story.objects).find(o=>story.objects[o].look=='bed');
@@ -67,7 +71,8 @@ export function planner(city){
   const at=(F,u,n,y,k,ref)=>{const p=F.at(u,0,n);return add(p[0],y,p[2],k,ref)};
   // rooms: only ever entered when they are the target or the start
   const din=[],dout=[],lost=[];
-  for(const r of city.rooms){const y=r.level*H;dout[r.id]=at(r.F,r.level?1.45:clearU(r.F,1.45,.45,y),.45,y,'d',{t:'room',r,out:1});din[r.id]=at(r.F,1.45,-.62,y,'D',{t:'room',r});link(dout[r.id],din[r.id]);if(!r.level&&!attach(dout[r.id]))lost.push('room '+r.id)}
+  for(const r of city.rooms){const y=r.level*H;dout[r.id]=at(r.F,r.level?1.45:clearU(r.F,1.45,.45,y),.45,y,'d',{t:'room',r,out:1});din[r.id]=at(r.F,1.45,-.62,y,'D',{t:'room',r});link(dout[r.id],din[r.id]);if(!r.level&&!attach(dout[r.id])){ // something stands right outside: step round it
+      const n=dout[r.id];let c=0;for(const v of[.45,.7,.95,.3]){for(const u of[1.45,1.2,1.7,.95,1.95,.7,2.2]){const p=r.F.at(u,0,v);if(!room_(p[0],y,p[2],.19))continue;X[n]=p[0];Z[n]=p[2];if(c=attach(n,2))break}if(c)break}if(!c)lost.push('room '+r.id)}}
   // houses: street door, two flights per floor, a lane along each corridor
   const hs=city.houses.map(h=>{const F=h.SF,o={h,up:[],dn:[],cor:[],seg:[]},gi=at(F,1.4,C-.55,0,'l',{t:'lobby',h}),go=at(F,clearU(F,1.4,C+.5,0),C+.5,0,'l',{t:'lobby',h,out:1});link(gi,go);if(!attach(go))lost.push('lobby '+h.i);o.gi=gi;
     for(let f=0;f<=h.h;f++){const y=f*H,lane=[],roof=f==h.h;
@@ -81,6 +86,12 @@ export function planner(city){
     return o});
   // plank bridges
   const brs=[...new Set(city.bridge.values())].map(b=>{const P=(t,o=0)=>b.ax?[(b.x+.5)*C,(b.h0+(b.h1-b.h0)*clamp(t,0,1))*H,b.z*C+b.L*C*t+o]:[b.x*C+b.L*C*t+o,(b.h0+(b.h1-b.h0)*clamp(t,0,1))*H,(b.z+.5)*C],a=add(...P(0,-.45),'b',{b}),m=add(...P(0),'b',{b}),n=add(...P(1),'b',{b}),e=add(...P(1,.45),'b',{b});link(a,m,1.4);link(m,n,1.9);link(n,e,1.4);if(!attach(a,1.6,1.4)||!attach(e,1.6,1.4))lost.push('bridge '+b.x+','+b.z);return{b,a,m,n,e}});
+  // a squeeze between a tank and a wall is too narrow for the grid, though not for a person: join what the grid left in pieces
+  {const O=[1,W,W+1,1-W,-1,-W,-W-1,W-1],comp=new Int32Array(X.length).fill(-1),size=[];const flood=(a,c)=>{const q=[a];comp[a]=c;let n=0;while(q.length){const v=q.pop();n++;if(v<fineN){const g=lay[v]?g1:g0;for(let d=0;d<8;d++)if(mask[v]>>d&1){const b=g[cellIx[v]+O[d]];if(comp[b]<0){comp[b]=c;q.push(b)}}}for(const[b]of E[v]||[])if(comp[b]<0){comp[b]=c;q.push(b)}}return n};
+    for(let a=0;a<X.length;a++)if(comp[a]<0)size.push(flood(a,size.length));const main=size.indexOf(max(...size)),best=new Map();
+    for(let a=0;a<fineN;a++){const c=comp[a];if(c==main)continue;for(const[b,d]of nearFine(X[a],Y[a],Z[a],2)){if(comp[b]==c)continue;const k=min(c,comp[b])*1e5+max(c,comp[b]),l=best.get(k)||[];if(l.length>2&&d>=l[2][2])continue;let via=null;if(!los(X[a],Z[a],X[b],Z[b],Y[a],.222)){ // round a corner
+        const ux=-(Z[b]-Z[a])/d,uz=(X[b]-X[a])/d;for(const o of[.2,-.2,.4,-.4,.6,-.6]){const x=(X[a]+X[b])/2+ux*o,z=(Z[a]+Z[b])/2+uz*o;if(ok(x,Y[a],z,.222)&&los(X[a],Z[a],x,z,Y[a],.222)&&los(x,z,X[b],Z[b],Y[a],.222)){via=[x,z];break}}if(!via)continue}l.push([a,b,d,via]);l.sort((p,q)=>p[2]-q[2]);l.length=min(l.length,3);best.set(k,l)}}
+    for(const l of best.values())for(const[a,b,,v]of l)if(v){const m=add(v[0],Y[a],v[1],K[a]);link(a,m,1.6);link(m,b,1.6)}else link(a,b,1.6)}
   const M=X.length,off=[1,W,W+1,1-W,-1,-W,-W-1,W-1],dl=[S,S,S*Math.SQRT2,S*Math.SQRT2];
 
   // ---- one sweep from a start gives the way to everything

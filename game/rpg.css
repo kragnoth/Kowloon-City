@@ -134,7 +134,7 @@ body.play:has(.ix-say:not([hidden])) #low{margin-bottom:9.6rem}body:has(#maker):
   #tl{width:calc(100vw - var(--l) - var(--r) - 7.2rem)}#where b{font-size:1.3rem}#track{padding:calc(12px + .35rem) .6rem .55rem}#track .line{-webkit-line-clamp:2}.next i{width:2rem;height:2rem}
   #mini,.touch #mini{bottom:auto;top:calc(var(--t) + 52px);width:6.5rem;height:6.5rem}#mini kbd,#menu kbd{display:none}#menu{width:6.5rem;justify-content:center}
   body:not(.touch) #low{max-width:calc(100vw - 1.4rem)}#hint{font-size:1.1rem}
-  .rpg-toasts{top:auto;bottom:11.5rem}.rpg-layer.talk:not([hidden])+.rpg-toasts,.rpg-layer.look:not([hidden])+.rpg-toasts{bottom:auto;top:.6rem}.rpg-layer.menu:not([hidden])+.rpg-toasts{bottom:4.5rem}
+  body:has(.rpg-toast) #hint{visibility:hidden}.rpg-toasts{top:auto;bottom:11.5rem}.rpg-layer.talk:not([hidden])+.rpg-toasts,.rpg-layer.look:not([hidden])+.rpg-toasts{bottom:auto;top:.6rem}.rpg-layer.menu:not([hidden])+.rpg-toasts{bottom:4.5rem}
   .rpg-layer,.rpg-layer.menu,.rpg-layer.pick{padding:0}.rpg-layer.sure{padding:1rem}
   .rpg-win{width:100%;height:62vh;padding-bottom:env(safe-area-inset-bottom)}.rpg-win.menu{height:100%;width:100%;padding-top:calc(12px + env(safe-area-inset-top))}.rpg-win.look{width:100%;max-height:62vh}
   .rpg-head{padding:.4rem .5rem .3rem .9rem;gap:.4rem;flex-wrap:wrap}.rpg-who h2{font-size:1.4rem}.talk .rpg-extra{order:3;width:100%}.talk .rpg-who{flex-basis:0}
